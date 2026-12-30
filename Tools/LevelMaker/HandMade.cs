@@ -37,7 +37,7 @@ namespace MyFault.Tools
                 }
                 case 91:
                 {
-                    Level level = Make(1.75f, "Looks scary. Do nothing.", Out(140), Out(300), Out(170), Out(20));
+                    Level level = Make(1.75f, "Looks scary. Do nothing.", Out(125), Out(285), Out(165), Out(45));
                     level.spikes = new[] { In(25), In(65), In(105), In(145), In(185), In(225), In(265), In(305), In(345) };
                     return level;
                 }

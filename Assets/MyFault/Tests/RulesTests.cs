@@ -46,10 +46,12 @@ namespace MyFault.Tests
         [Test]
         public void SpikeIsHarmlessOnTheOtherSide()
         {
-            var run = new Run(Simple(new Spot(10, -1), new Spot(350, -1)));
+            // The way from the first dot to the second leads past the spike, but on the inside.
+            var run = new Run(Simple(new Spot(300, -1), new Spot(150, -1)));
             RunFor(run, 0.5);
             run.Tap();
-            Assert.AreEqual(StepResult.Dot, RunFor(run, 4));
+            Assert.AreEqual(StepResult.Dot, RunFor(run, 5));
+            Assert.AreEqual(StepResult.Won, RunFor(run, 5));
         }
 
         [Test]
@@ -58,6 +60,28 @@ namespace MyFault.Tests
             var run = new Run(Simple(new Spot(90, -1)));
             Assert.AreEqual(StepResult.None, RunFor(run, 3));
             Assert.AreEqual(1, run.DotsLeft);
+        }
+
+        [Test]
+        public void NewDotMovesAwayFromASpike()
+        {
+            var run = new Run(Simple(new Spot(120, -1), new Spot(40, 1)));
+            RunFor(run, 0.35);
+            run.Tap();
+            Assert.Less(Run.Distance(run.GetSpike(0).angle, Run.ToRadians(40)), 0.05, "the spike is where the second dot is planned");
+            Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
+            Assert.GreaterOrEqual(run.Room(run.Dot.angle, run.Dot.side), Run.DotRoom);
+        }
+
+        [Test]
+        public void NewDotKeepsItsPlaceWhenThereIsRoom()
+        {
+            var run = new Run(Simple(new Spot(120, -1), new Spot(300, 1)));
+            RunFor(run, 0.35);
+            run.Tap();
+            Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
+            Assert.AreEqual(Run.ToRadians(300), run.Dot.angle);
+            Assert.AreEqual(1, run.Dot.side);
         }
 
         [Test]

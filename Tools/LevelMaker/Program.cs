@@ -18,6 +18,7 @@ namespace MyFault.Tools
         const int WorldSize = 20;
         const int Worlds = 5;
         const int Ideas = 60;
+        const int MaxPush = 4;
         const double TapErrorMs = 45;
         const double MinSeconds = 4.5, MaxSeconds = 19;
 
@@ -82,11 +83,14 @@ namespace MyFault.Tools
             double wanted = WantedChance[place - 1];
             Made best = null;
             double bestMiss = double.MaxValue;
-            for (int round = 0; round < 4 && bestMiss > 0.04; round++)
+            int push = 0;
+            for (int round = 0; round < 6 && bestMiss > 0.04; round++)
             {
+                // Still too easy? Then try faster and longer levels.
+                if (best != null && best.Chance > wanted) push = Math.Min(push + 1, MaxPush);
                 var ideas = new Made[Ideas];
                 int start = number * 100000 + round * Ideas;
-                Parallel.For(0, Ideas, k => ideas[k] = Check(Idea(world, place, new Random(start + k)), start + k));
+                Parallel.For(0, Ideas, k => ideas[k] = Check(Idea(world, place, push, new Random(start + k)), start + k));
                 foreach (Made idea in ideas)
                 {
                     // Skip levels that win themselves: those are kept for the jokes.
@@ -100,7 +104,7 @@ namespace MyFault.Tools
             return best;
         }
 
-        static Level Idea(int world, int place, Random random)
+        static Level Idea(int world, int place, int push, Random random)
         {
             bool late = place >= 13;
             var level = new Level { spikes = Array.Empty<Spot>() };
@@ -130,6 +134,8 @@ namespace MyFault.Tools
                     break;
             }
 
+            speed *= 1 + 0.07 * push;
+            most = Math.Min(10, most + push / 2);
             level.speed = Round(speed + (random.NextDouble() - 0.5) * 0.12);
             level.dots = Dots(random.Next(fewest, most + 1), level, random);
             return level;
@@ -161,7 +167,7 @@ namespace MyFault.Tools
                     next = at + direction * (80 + random.NextDouble() * 190);
                     spot = new Spot((int)Math.Round((next % 360 + 360) % 360) % 360, random.NextDouble() < 0.65 ? -side : side);
                 }
-                while (level.spikes.Any(s => s.side == spot.side && Apart(s.deg, spot.deg) < 25));
+                while (level.spikes.Any(s => Apart(s.deg, spot.deg) < (s.side == spot.side ? 45 : 25)));
                 dots[i] = spot;
                 at = next;
                 side = spot.side;
@@ -186,7 +192,7 @@ namespace MyFault.Tools
             {
                 int[] taps = room == 35 ? goal : Solver.Solve(level, room, 30, 14, seed);
                 if (taps == null) break;
-                double chance = Solver.WinChance(level, taps, TapErrorMs, 200, seed);
+                if (!(Solver.WinChance(level, taps, TapErrorMs, 240, seed) is double chance)) continue;
                 if (made != null && chance <= made.Chance) continue;
                 if (!Solver.Replay(level, taps, out double seconds)) continue;
                 made = new Made { Level = level, GoalTaps = goal, SafeTaps = taps, Chance = chance, Seconds = seconds, RoomMs = room };

@@ -14,6 +14,13 @@ namespace MyFault
         public bool armed;
     }
 
+    /// <summary>Where a blue dot is on the ring.</summary>
+    public struct Dot
+    {
+        public double angle;
+        public int side;
+    }
+
     /// <summary>
     /// One try at a level: all the rules of the game and nothing about how it looks.
     /// The game, the level maker and the tests all use this class.
@@ -34,10 +41,19 @@ namespace MyFault
         public const double TurnGrace = 0.35;
         public const double PulseRate = 2.2;
 
+        // A new dot wants this much free ring around it. A spike on the other side of the line may be half as far away.
+        public const double DotRoom = 60 * Math.PI / 180;
+
+        // With less than this it looks on the other side of the line too.
+        const double EnoughRoom = 45 * Math.PI / 180;
+
+        // A new dot never appears right in front of the player.
+        public const double PlayerRoom = 45 * Math.PI / 180;
+
+        const int DotStepDegrees = 5;
         const int MaxSpikes = 96;
 
         readonly Level level;
-        readonly double[] dotAngle;
         readonly double slack;
         readonly Spike[] spikes = new Spike[MaxSpikes];
         double grace;
@@ -50,6 +66,12 @@ namespace MyFault
         public int Taps { get; private set; }
         public int DotsCollected { get; private set; }
         public int SpikeCount { get; private set; }
+
+        /// <summary>The blue dot to collect now.</summary>
+        public Dot Dot { get; private set; }
+
+        /// <summary>The blue dot that was collected last.</summary>
+        public Dot LastDot { get; private set; }
 
         /// <summary>The spike that ended the run, or -1.</summary>
         public int HitSpike { get; private set; }
@@ -64,8 +86,6 @@ namespace MyFault
         {
             this.level = level;
             this.slack = slack;
-            dotAngle = new double[level.dots.Length];
-            for (int i = 0; i < dotAngle.Length; i++) dotAngle[i] = ToRadians(level.dots[i].deg);
             Reset();
         }
 
@@ -73,7 +93,6 @@ namespace MyFault
         {
             level = other.level;
             slack = other.slack;
-            dotAngle = other.dotAngle;
             CopyFrom(other);
         }
 
@@ -90,6 +109,8 @@ namespace MyFault
             DotsCollected = other.DotsCollected;
             SpikeCount = other.SpikeCount;
             HitSpike = other.HitSpike;
+            Dot = other.Dot;
+            LastDot = other.LastDot;
             Array.Copy(other.spikes, spikes, other.SpikeCount);
         }
 
@@ -104,13 +125,17 @@ namespace MyFault
             DotsCollected = 0;
             HitSpike = -1;
             SpikeCount = 0;
-            if (level.spikes == null) return;
-            foreach (Spot spot in level.spikes)
-                spikes[SpikeCount++] = new Spike { angle = ToRadians(spot.deg), side = spot.side, armed = true };
+            if (level.spikes != null)
+            {
+                foreach (Spot spot in level.spikes)
+                    spikes[SpikeCount++] = new Spike { angle = ToRadians(spot.deg), side = spot.side, armed = true };
+            }
+
+            LastDot = default;
+            PlaceDot();
         }
 
         public Spike GetSpike(int index) => spikes[index];
-        public double DotAngle(int index) => dotAngle[index];
 
         /// <summary>Leave a spike here and jump to the other side of the line.</summary>
         public void Tap()
@@ -143,18 +168,61 @@ namespace MyFault
                 }
             }
 
-            int next = DotsCollected;
             double collect = Math.Max(0.04, CollectArc - slack);
-            if (level.dots[next].side != Side || Distance(dotAngle[next], Angle) >= collect) return StepResult.None;
+            if (Dot.side != Side || Distance(Dot.angle, Angle) >= collect) return StepResult.None;
 
             DotsCollected++;
+            LastDot = Dot;
             if (DotsLeft == 0) return StepResult.Won;
+            PlaceDot();
             if (level.turn)
             {
                 Direction = -Direction;
                 grace = TurnGrace;
             }
             return StepResult.Dot;
+        }
+
+        /// <summary>
+        /// Puts the next dot at its planned place, or, if a spike is too close to that, at the nearest place with enough room.
+        /// It only changes to the other side of the line if its own side is too crowded.
+        /// On a ring that is crowded everywhere it takes the place with the most room.
+        /// </summary>
+        void PlaceDot()
+        {
+            Spot plan = level.dots[DotsCollected];
+            double mostRoom = -1;
+            for (int flip = 1; flip >= -1; flip -= 2)
+            {
+                int side = plan.side * flip;
+                for (int away = 0; away <= 180; away += DotStepDegrees)
+                {
+                    for (int way = 1; way >= -1; way -= 2)
+                    {
+                        double angle = ToRadians(((plan.deg + way * away) % 360 + 360) % 360);
+                        if (Distance(angle, Angle) < PlayerRoom) continue;
+                        double room = Math.Min(Room(angle, side), DotRoom);
+                        if (room <= mostRoom) continue;
+                        mostRoom = room;
+                        Dot = new Dot { angle = angle, side = side };
+                        if (room >= DotRoom) return;
+                    }
+                }
+
+                if (mostRoom >= EnoughRoom) return;
+            }
+        }
+
+        /// <summary>How far the nearest spike is from this place. A spike on the other side of the line counts as twice as far.</summary>
+        public double Room(double angle, int side)
+        {
+            double room = Tau;
+            for (int i = 0; i < SpikeCount; i++)
+            {
+                double distance = Distance(spikes[i].angle, angle);
+                room = Math.Min(room, spikes[i].side == side ? distance : distance * 2);
+            }
+            return room;
         }
 
         /// <summary>Shortest way around the ring between two angles.</summary>

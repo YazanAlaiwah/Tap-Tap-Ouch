@@ -96,7 +96,7 @@ namespace MyFault
             bump = 1;
             dotAge = 0;
             bool last = game.Run.DotsLeft == 0;
-            Burst(game.Run.DotAngle(index), game.Level.dots[index].side, last ? Palette.WonInk : Palette.Dot, last ? 26 : 10);
+            Burst(game.Run.LastDot.angle, game.Run.LastDot.side, last ? Palette.WonInk : Palette.Dot, last ? 26 : 10);
         }
 
         void LateUpdate()
@@ -164,9 +164,8 @@ namespace MyFault
             bool visible = state != GameState.Won && run.DotsLeft > 0;
             dot.gameObject.SetActive(visible);
             if (!visible) return;
-            Spot spot = game.Level.dots[run.DotsCollected];
             float size = DotSize * Radius * Ease.OutBack(dotAge / 0.2f) * (1 + 0.06f * Mathf.Sin(clock * 7));
-            dot.transform.localPosition = Place(run.DotAngle(run.DotsCollected), 1 + spot.side * Offset);
+            dot.transform.localPosition = Place(run.Dot.angle, 1 + run.Dot.side * Offset);
             dot.transform.localScale = new Vector3(size, size, 1);
             dot.color = Palette.Dot;
         }

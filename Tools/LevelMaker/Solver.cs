@@ -113,12 +113,22 @@ namespace MyFault.Tools
             return result == StepResult.Won && next == taps.Length;
         }
 
-        /// <summary>How often a person who knows the plan would win, if their taps are off by about this much.</summary>
-        public static double WinChance(Level level, int[] taps, double tapErrorMs, int tries, int seed)
+        /// <summary>
+        /// How often a person who knows the plan would win, if their taps are off by about this much.
+        /// Other taps can make a dot appear somewhere else. A person would follow it, but the plan can't, so that try
+        /// stops counting there. The chance is worked out dot by dot. Null if too few tries reach a dot to say anything.
+        /// </summary>
+        public static double? WinChance(Level level, int[] taps, double tapErrorMs, int tries, int seed)
         {
+            const double samePlace = 6 * Math.PI / 180;
+            int dots = level.dots.Length;
+            var planned = new Dot[dots];
+            Follow(level, taps, (index, dot) => { if (index < dots) planned[index] = dot; return true; });
+
             var random = new Random(seed);
             var shaky = new int[taps.Length];
-            int wins = 0;
+            var tried = new int[dots];
+            var done = new int[dots];
             for (int t = 0; t < tries; t++)
             {
                 for (int i = 0; i < taps.Length; i++)
@@ -126,9 +136,39 @@ namespace MyFault.Tools
                     double bell = Math.Sqrt(-2 * Math.Log(1 - random.NextDouble())) * Math.Cos(Run.Tau * random.NextDouble());
                     shaky[i] = Math.Max(i == 0 ? 0 : shaky[i - 1] + 1, taps[i] + (int)Math.Round(bell * tapErrorMs / 1000 * Run.StepsPerSecond));
                 }
-                if (Replay(level, shaky, out _)) wins++;
+                Follow(level, shaky, (index, dot) =>
+                {
+                    if (index > 0) done[index - 1]++;
+                    if (index == dots) return false;
+                    if (dot.side != planned[index].side || Run.Distance(dot.angle, planned[index].angle) > samePlace) return false;
+                    tried[index]++;
+                    return true;
+                });
             }
-            return wins / (double)tries;
+
+            double chance = 1;
+            for (int i = 0; i < dots; i++)
+            {
+                if (tried[i] < tries / 8) return null;
+                chance *= done[i] / (double)tried[i];
+            }
+            return chance;
+        }
+
+        // Plays the taps and reports every new dot, and one more after the last dot. Stops when the answer is false.
+        static void Follow(Level level, int[] taps, Func<int, Dot, bool> onDot)
+        {
+            var run = new Run(level);
+            if (!onDot(0, run.Dot)) return;
+            int next = 0;
+            while (run.Steps < 40 * Run.StepsPerSecond)
+            {
+                while (next < taps.Length && taps[next] <= run.Steps) { run.Tap(); next++; }
+                StepResult result = run.Step();
+                if (result == StepResult.Lost) return;
+                if (result == StepResult.Won) { onDot(run.DotsCollected, default); return; }
+                if (result == StepResult.Dot && !onDot(run.DotsCollected, run.Dot)) return;
+            }
         }
     }
 }

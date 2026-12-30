@@ -16,7 +16,7 @@ namespace MyFault
         }
     }
 
-    /// <summary>One level. Everything is fixed, so a level is the same on every try.</summary>
+    /// <summary>One level. The same taps always give the same run, so a level can be learned.</summary>
     [Serializable]
     public class Level
     {
@@ -43,7 +43,7 @@ namespace MyFault
         /// <summary>Spikes that are already there when the level starts.</summary>
         public Spot[] spikes;
 
-        /// <summary>The blue dots, in the order they appear.</summary>
+        /// <summary>The planned places of the blue dots, in the order they appear. A dot moves away from its place if a spike is too close.</summary>
         public Spot[] dots;
     }
 

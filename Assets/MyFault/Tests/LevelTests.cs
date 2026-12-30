@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -65,13 +64,54 @@ namespace MyFault.Tests
             Assert.AreEqual(StepResult.Won, result, "with the safest taps");
         }
 
+        // A careless player leaves spikes all over the ring. Still no dot may appear close to a spike or to the player.
         [Test]
-        public void LevelIsFair([NUnit.Framework.Range(1, 100)] int number)
+        public void DotsNeverAppearCloseToASpike([NUnit.Framework.Range(1, 100)] int number)
         {
             Level level = Levels.Get(number);
             Assert.That(level.dots.Length, Is.InRange(2, 10));
-            foreach (Spot dot in level.dots)
-                Assert.IsFalse(level.spikes.Any(s => s.side == dot.side && Math.Abs(Mathf.DeltaAngle(s.deg, dot.deg)) < 25), "a dot sits on a spike");
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var random = new System.Random(number * 1000 + seed);
+                var run = new Run(level);
+                double early = random.NextDouble();
+                StepResult result = StepResult.Dot;
+                while (run.Time < 40 && result != StepResult.Won && result != StepResult.Lost)
+                {
+                    if (result == StepResult.Dot)
+                    {
+                        early = 0.1 + random.NextDouble() * 0.9;
+                        CheckDot(run);
+                    }
+
+                    bool dotIsNext = run.Dot.side != run.Side && Ahead(run, run.Dot.angle) < early;
+                    if (run.Steps % 12 == 0 && (dotIsNext || SpikeIsNext(run) && random.NextDouble() < 0.8 || random.NextDouble() < 0.01)) run.Tap();
+                    result = run.Step();
+                }
+            }
+        }
+
+        static void CheckDot(Run run)
+        {
+            for (int i = 0; i < run.SpikeCount; i++)
+            {
+                Spike spike = run.GetSpike(i);
+                double degrees = Run.Distance(spike.angle, run.Dot.angle) * Mathf.Rad2Deg;
+                Assert.Greater(degrees, spike.side == run.Dot.side ? 30 : 15, $"dot {run.DotsCollected + 1} after {run.Taps} taps");
+            }
+            Assert.Greater(Run.Distance(run.Angle, run.Dot.angle) * Mathf.Rad2Deg, 44);
+        }
+
+        static double Ahead(Run run, double angle) => ((angle - run.Angle) * run.Direction % Run.Tau + Run.Tau) % Run.Tau;
+
+        static bool SpikeIsNext(Run run)
+        {
+            for (int i = 0; i < run.SpikeCount; i++)
+            {
+                Spike spike = run.GetSpike(i);
+                if (spike.side == run.Side && spike.armed && Ahead(run, spike.angle) < 0.3) return true;
+            }
+            return false;
         }
 
         [Test]
