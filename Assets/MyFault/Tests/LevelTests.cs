@@ -91,13 +91,14 @@ namespace MyFault.Tests
             }
         }
 
+        // Even on the fullest rings (13 spikes and more). The other side counts as twice as far, as in Run.Room.
         static void CheckDot(Run run)
         {
             for (int i = 0; i < run.SpikeCount; i++)
             {
                 Spike spike = run.GetSpike(i);
                 double degrees = Run.Distance(spike.angle, run.Dot.angle) * Mathf.Rad2Deg;
-                Assert.Greater(degrees, spike.side == run.Dot.side ? 30 : 15, $"dot {run.DotsCollected + 1} after {run.Taps} taps");
+                Assert.Greater(degrees, spike.side == run.Dot.side ? 25 : 12.5, $"dot {run.DotsCollected + 1} after {run.Taps} taps");
             }
             Assert.Greater(Run.Distance(run.Angle, run.Dot.angle) * Mathf.Rad2Deg, 44);
         }
@@ -115,11 +116,19 @@ namespace MyFault.Tests
         }
 
         [Test]
-        public void JokeLevelsAreWonByDoingNothing([Values(11, 31, 91)] int number)
+        public void JokeLevelsAreWonByDoingNothing([Values(11, 71, 91)] int number)
         {
             Assert.AreEqual(0, Levels.Get(number).goal);
             Play(Levels.Get(number), new int[0], out StepResult result);
             Assert.AreEqual(StepResult.Won, result);
+        }
+
+        // The first three levels teach the game on an empty ring. After that spikes are waiting, except in three jokes.
+        [Test]
+        public void SpikesAreWaitingFromLevelFour([NUnit.Framework.Range(1, 100)] int number)
+        {
+            bool empty = number <= 3 || number == 31 || number == 51 || number == 71;
+            Assert.That(Levels.Get(number).spikes.Length, empty ? Is.Zero : Is.GreaterThanOrEqualTo(2));
         }
     }
 }

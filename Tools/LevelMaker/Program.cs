@@ -19,14 +19,22 @@ namespace MyFault.Tools
         const int Worlds = 5;
         const int Ideas = 60;
         const int MaxPush = 4;
+        const double MaxSpeed = 2.5;
         const double TapErrorMs = 45;
         const double MinSeconds = 4.5, MaxSeconds = 19;
 
         // Chance of winning wanted at each place in a world. 10 is tricky, 11 is a break, 20 is the boss.
-        static readonly double[] WantedChance =
+        // The first three levels of the game are made by hand and easy; a new world gets one gentle level to show what is new.
+        static readonly double[] WantedInWorld1 =
         {
-            .98, .96, .94, .92, .90, .87, .84, .81, .77, .62,
-            1.0, .90, .86, .82, .78, .74, .70, .66, .62, .45
+            1.0, 1.0, 1.0, .88, .84, .80, .76, .72, .68, .52,
+            1.0, .74, .70, .66, .62, .58, .55, .52, .48, .36
+        };
+
+        static readonly double[] WantedLater =
+        {
+            .94, .88, .84, .80, .76, .73, .70, .67, .64, .50,
+            1.0, .72, .68, .64, .60, .56, .53, .50, .47, .35
         };
 
         sealed class Made
@@ -80,7 +88,7 @@ namespace MyFault.Tools
         static Made Invent(int number)
         {
             int world = (number - 1) / WorldSize + 1, place = (number - 1) % WorldSize + 1;
-            double wanted = WantedChance[place - 1];
+            double wanted = (world == 1 ? WantedInWorld1 : WantedLater)[place - 1];
             Made best = null;
             double bestMiss = double.MaxValue;
             int push = 0;
@@ -107,36 +115,36 @@ namespace MyFault.Tools
         static Level Idea(int world, int place, int push, Random random)
         {
             bool late = place >= 13;
-            var level = new Level { spikes = Array.Empty<Spot>() };
-            int fewest = place <= 2 ? 3 : place <= 5 ? 3 : place <= 10 ? 4 : place <= 15 ? 5 : 6;
-            int most = place <= 2 ? 3 : place <= 5 ? 5 : place <= 10 ? 7 : place <= 15 ? 8 : 10;
-            double speed = world == 1 ? 1.50 + 0.035 * place : 1.60 + 0.030 * place;
+            int fewest = place <= 5 ? 3 : place <= 10 ? 4 : 5;
+            int most = place <= 5 ? 5 : place <= 10 ? 7 : place <= 15 ? 8 : 10;
+            double speed = 1.60 + 0.030 * place;
 
+            // Every level starts with spikes on the ring. Each world adds something new, and later levels mix in what is known already.
+            var level = new Level { spikes = StartSpikes(place == WorldSize ? 3 : 2, random) };
             switch (world)
             {
                 case 2:
-                    level.turn = true;
+                    level.pulse = Round(0.24 + 0.010 * place);
                     break;
                 case 3:
-                    level.pulse = Round(0.24 + 0.010 * place);
-                    level.turn = late && random.Next(3) == 0;
+                    level.fade = true;
+                    if (late && random.Next(2) == 0) level.pulse = 0.3f;
                     break;
                 case 4:
-                    level.fade = true;
-                    if (late) { if (random.Next(2) == 0) level.turn = true; else level.pulse = 0.3f; }
+                    level.turn = true;
+                    if (late) { if (random.Next(2) == 0) level.fade = true; else level.pulse = 0.3f; }
                     break;
                 case 5:
-                    fewest = place <= 5 ? 3 : 4;
-                    most = place <= 5 ? 5 : place <= 12 ? 6 : 7;
-                    speed = 1.60 + 0.020 * place;
-                    level.spikes = StartSpikes(place <= 5 ? 1 : place <= 12 ? 1 + random.Next(2) : place == 20 ? 3 : 2, random);
-                    if (late) { int extra = random.Next(4); level.turn = extra == 1; level.pulse = extra == 2 ? 0.3f : 0; level.fade = extra == 3; }
+                    int without = random.Next(place == WorldSize ? 4 : 3);
+                    level.turn = without != 0;
+                    level.fade = without != 1;
+                    level.pulse = without != 2 ? 0.3f : 0;
                     break;
             }
 
             speed *= 1 + 0.07 * push;
             most = Math.Min(10, most + push / 2);
-            level.speed = Round(speed + (random.NextDouble() - 0.5) * 0.12);
+            level.speed = Round(Math.Min(MaxSpeed, speed + (random.NextDouble() - 0.5) * 0.12));
             level.dots = Dots(random.Next(fewest, most + 1), level, random);
             return level;
         }
