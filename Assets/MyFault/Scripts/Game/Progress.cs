@@ -54,6 +54,13 @@ namespace MyFault
             Save();
         }
 
+        /// <summary>Only for testing: go to any level, also back. Stars are kept.</summary>
+        public static void SetLatest(int level)
+        {
+            Saved.unlocked = Mathf.Clamp(level, 1, Levels.Count);
+            Save();
+        }
+
         static void Save()
         {
             PlayerPrefs.SetString(Key, JsonUtility.ToJson(Saved));

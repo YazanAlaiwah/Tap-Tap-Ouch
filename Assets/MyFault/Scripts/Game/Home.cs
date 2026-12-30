@@ -59,16 +59,30 @@ namespace MyFault
             Show();
         }
 
+        /// <summary>Only for testing: makes another level the latest one.</summary>
+        public void GoTo(int number)
+        {
+            sounds.Button();
+            Progress.SetLatest(number);
+            LoadLatest();
+            ShowSound();
+        }
+
         void Show()
         {
-            game.Load(Progress.Latest);
+            LoadLatest();
             game.Paused = true;
+            panel.gameObject.SetActive(true);
+            settingsPanel.SetActive(false);
+        }
+
+        void LoadLatest()
+        {
+            game.Load(Progress.Latest);
             Color color = Palette.World(Levels.WorldOf(Progress.Latest));
             panel.color = playLabel.color = settingsLabel.color = color;
             settingsTitle.color = soundName.color = back.image.color = color;
             level.text = "LEVEL " + Progress.Latest;
-            panel.gameObject.SetActive(true);
-            settingsPanel.SetActive(false);
         }
 
         void Play()
