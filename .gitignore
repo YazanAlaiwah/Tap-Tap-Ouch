@@ -103,3 +103,8 @@ Desktop.ini
 mono_crash.*
 tmpinst-dir.stamp
 # END unity vcs doctor
+
+# The level maker is our own tool, so keep its project file
+!/Tools/**/*.csproj
+/Tools/**/bin/
+/Tools/**/obj/
