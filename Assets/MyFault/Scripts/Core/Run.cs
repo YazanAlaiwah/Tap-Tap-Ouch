@@ -25,6 +25,12 @@ namespace MyFault
 
         /// <summary>Which way a blue dot runs in levels with moving dots: 1 is clockwise.</summary>
         public int direction;
+
+        /// <summary>Which dot of the level this is, counted from 0.</summary>
+        public int number;
+
+        /// <summary>False when no blue dots are left for this place.</summary>
+        public bool there;
     }
 
     /// <summary>
@@ -56,6 +62,12 @@ namespace MyFault
         // A new dot never appears right in front of the player.
         public const double PlayerRoom = 45 * Math.PI / 180;
 
+        // Two blue dots never appear closer together than this.
+        public const double PairRoom = 40 * Math.PI / 180;
+
+        // How much faster the player is on a fast road.
+        public const double RoadBoost = 1.6;
+
         // A running dot turns back when it gets this close to a spike on its own side.
         public const double RunRoom = 30 * Math.PI / 180;
 
@@ -77,8 +89,9 @@ namespace MyFault
         readonly Level level;
         readonly double slack;
         readonly Spike[] spikes = new Spike[MaxSpikes];
+        readonly Dot[] dots;
         double grace, goldLife;
-        Dot dot;
+        int dotsPlaced;
 
         public Level Level => level;
         public double Angle { get; private set; }
@@ -89,11 +102,26 @@ namespace MyFault
         public int DotsCollected { get; private set; }
         public int SpikeCount { get; private set; }
 
-        /// <summary>The blue dot to collect now.</summary>
-        public Dot Dot => dot;
+        /// <summary>How many blue dots can be on the ring at once: 1, or 2 in levels with pairs.</summary>
+        public int DotSlots => dots.Length;
+
+        /// <summary>The blue dot that the player gets to first.</summary>
+        public Dot NextDot
+        {
+            get
+            {
+                Dot next = dots[0];
+                for (int i = 1; i < dots.Length; i++)
+                    if (dots[i].there && (!next.there || Ahead(Angle, dots[i].angle, Direction) < Ahead(Angle, next.angle, Direction))) next = dots[i];
+                return next;
+            }
+        }
 
         /// <summary>The blue dot that was collected last.</summary>
         public Dot LastDot { get; private set; }
+
+        /// <summary>The slot of the blue dot that was collected last. A new dot takes its slot.</summary>
+        public int LastSlot { get; private set; }
 
         /// <summary>The gold dot. Only there while GoldSpike is not -1.</summary>
         public Dot Gold { get; private set; }
@@ -114,7 +142,18 @@ namespace MyFault
 
         public double Time => Steps * StepTime;
         public int DotsLeft => level.dots.Length - DotsCollected;
-        public double Speed => level.speed * (1 + level.pulse * Math.Sin(Time * PulseRate));
+        public double Speed => level.speed * (1 + level.pulse * Math.Sin(Time * PulseRate)) * (OnRoad ? RoadBoost : 1);
+
+        public bool OnRoad
+        {
+            get
+            {
+                if (level.roads == null) return false;
+                foreach (Road road in level.roads)
+                    if (Ahead(ToRadians(road.from), Angle, 1) < ToRadians(road.length)) return true;
+                return false;
+            }
+        }
 
         /// <param name="slack">Used only by the level maker: makes spikes bigger and dots smaller by
         /// this many radians, to find ways to win that leave room for imperfect taps.</param>
@@ -122,6 +161,7 @@ namespace MyFault
         {
             this.level = level;
             this.slack = slack;
+            dots = new Dot[level.pair ? 2 : 1];
             Reset();
         }
 
@@ -129,6 +169,7 @@ namespace MyFault
         {
             level = other.level;
             slack = other.slack;
+            dots = new Dot[other.dots.Length];
             CopyFrom(other);
         }
 
@@ -146,13 +187,15 @@ namespace MyFault
             SpikeCount = other.SpikeCount;
             HitSpike = other.HitSpike;
             CloseSpike = other.CloseSpike;
-            dot = other.dot;
+            dotsPlaced = other.dotsPlaced;
             LastDot = other.LastDot;
+            LastSlot = other.LastSlot;
             Gold = other.Gold;
             GoldSpike = other.GoldSpike;
             GoldLeft = other.GoldLeft;
             GoldTaken = other.GoldTaken;
             goldLife = other.goldLife;
+            Array.Copy(other.dots, dots, dots.Length);
             Array.Copy(other.spikes, spikes, other.SpikeCount);
         }
 
@@ -177,10 +220,14 @@ namespace MyFault
             }
 
             LastDot = default;
-            PlaceDot();
+            LastSlot = 0;
+            dotsPlaced = 0;
+            Array.Clear(dots, 0, dots.Length);
+            for (int i = 0; i < dots.Length; i++) PlaceDot(i);
         }
 
         public Spike GetSpike(int index) => spikes[index];
+        public Dot GetDot(int slot) => dots[slot];
 
         /// <summary>Leave a spike here and jump to the other side of the line.</summary>
         public void Tap()
@@ -227,19 +274,26 @@ namespace MyFault
                 }
             }
 
-            if (level.move > 0) MoveDot();
             double collect = Math.Max(0.04, CollectArc - slack);
-            if (dot.side != Side || Distance(dot.angle, Angle) >= collect) return GoldSpike < 0 ? StepResult.None : StepGold(collect);
+            int slot = -1;
+            for (int i = 0; i < dots.Length; i++)
+            {
+                if (!dots[i].there) continue;
+                if (level.move > 0) MoveDot(i);
+                if (slot < 0 && dots[i].side == Side && Distance(dots[i].angle, Angle) < collect) slot = i;
+            }
+            if (slot < 0) return GoldSpike < 0 ? StepResult.None : StepGold(collect);
 
             DotsCollected++;
-            LastDot = dot;
+            LastDot = dots[slot];
+            LastSlot = slot;
             if (DotsLeft == 0) return StepResult.Won;
             if (level.turn)
             {
                 Direction = -Direction;
                 grace = TurnGrace;
             }
-            PlaceDot();
+            PlaceDot(slot);
             if (level.gold != null && Array.IndexOf(level.gold, DotsCollected) >= 0) PlaceGold();
             return StepResult.Dot;
         }
@@ -260,29 +314,33 @@ namespace MyFault
         }
 
         // The blue dot runs along the ring and turns back before a spike. Between two close spikes it has to wait.
-        void MoveDot()
+        void MoveDot(int slot)
         {
             for (int turns = 0; turns < 2; turns++)
             {
-                double next = dot.angle + dot.direction * level.move * StepTime;
-                if (CanRun(next))
+                double next = dots[slot].angle + dots[slot].direction * level.move * StepTime;
+                if (CanRun(slot, next))
                 {
-                    dot.angle = next;
+                    dots[slot].angle = next;
                     return;
                 }
-                dot.direction = -dot.direction;
+                dots[slot].direction = -dots[slot].direction;
             }
         }
 
-        bool CanRun(double next)
+        bool CanRun(int slot, double next)
         {
             for (int i = 0; i < SpikeCount; i++)
-            {
-                if (spikes[i].gone || spikes[i].side != dot.side) continue;
-                double distance = Distance(spikes[i].angle, next);
-                if (distance < RunRoom && distance < Distance(spikes[i].angle, dot.angle)) return false;
-            }
+                if (!spikes[i].gone && spikes[i].side == dots[slot].side && ComesTooClose(spikes[i].angle)) return false;
+            for (int i = 0; i < dots.Length; i++)
+                if (i != slot && dots[i].there && dots[i].side == dots[slot].side && ComesTooClose(dots[i].angle)) return false;
             return true;
+
+            bool ComesTooClose(double other)
+            {
+                double distance = Distance(other, next);
+                return distance < RunRoom && distance < Distance(other, dots[slot].angle);
+            }
         }
 
         /// <summary>
@@ -312,7 +370,8 @@ namespace MyFault
 
         bool IsFreeForGold(double angle, int side, int ownSpike)
         {
-            if (dot.side == side && Distance(dot.angle, angle) < GoldRoom) return false;
+            foreach (Dot dot in dots)
+                if (dot.there && dot.side == side && Distance(dot.angle, angle) < GoldRoom) return false;
             for (int i = 0; i < SpikeCount; i++)
                 if (i != ownSpike && !spikes[i].gone && spikes[i].side == side && Distance(spikes[i].angle, angle) < GoldRoom) return false;
             return true;
@@ -323,9 +382,12 @@ namespace MyFault
         /// It only changes to the other side of the line if its own side is too crowded.
         /// On a ring that is crowded everywhere it takes the place with the most room.
         /// </summary>
-        void PlaceDot()
+        void PlaceDot(int slot)
         {
-            Spot plan = level.dots[DotsCollected];
+            dots[slot].there = false;
+            if (dotsPlaced == level.dots.Length) return;
+            int number = dotsPlaced++;
+            Spot plan = level.dots[number];
             double mostRoom = -1;
             for (int flip = 1; flip >= -1; flip -= 2)
             {
@@ -335,17 +397,27 @@ namespace MyFault
                     for (int way = 1; way >= -1; way -= 2)
                     {
                         double angle = ToRadians(((plan.deg + way * away) % 360 + 360) % 360);
-                        if (Distance(angle, Angle) < PlayerRoom) continue;
+                        if (Distance(angle, Angle) < PlayerRoom || IsNearADot(angle)) continue;
                         double room = Math.Min(Room(angle, side), DotRoom);
                         if (room <= mostRoom) continue;
                         mostRoom = room;
-                        dot = new Dot { angle = angle, side = side, direction = Direction };
-                        if (room >= DotRoom) return;
+                        dots[slot] = new Dot { angle = angle, side = side, direction = Direction, number = number };
+                        if (room < DotRoom) continue;
+                        dots[slot].there = true;
+                        return;
                     }
                 }
 
-                if (mostRoom >= EnoughRoom) return;
+                if (mostRoom >= EnoughRoom) break;
             }
+            dots[slot].there = true;
+        }
+
+        bool IsNearADot(double angle)
+        {
+            foreach (Dot dot in dots)
+                if (dot.there && Distance(dot.angle, angle) < PairRoom) return true;
+            return false;
         }
 
         /// <summary>How far the nearest spike is from this place. A spike on the other side of the line counts as twice as far.</summary>

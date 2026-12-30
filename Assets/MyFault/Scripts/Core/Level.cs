@@ -16,6 +16,20 @@ namespace MyFault
         }
     }
 
+    /// <summary>A part of the ring where the player goes faster. Degrees go clockwise from the top.</summary>
+    [Serializable]
+    public struct Road
+    {
+        public int from;
+        public int length;
+
+        public Road(int from, int length)
+        {
+            this.from = from;
+            this.length = length;
+        }
+    }
+
     /// <summary>One level. The same taps always give the same run, so a level can be learned.</summary>
     [Serializable]
     public class Level
@@ -36,6 +50,15 @@ namespace MyFault
 
         /// <summary>How fast the blue dots run along the ring, in radians per second. 0 means they stay where they are.</summary>
         public float move;
+
+        /// <summary>The fast roads on the ring. Null or empty for none.</summary>
+        public Road[] roads;
+
+        /// <summary>Two blue dots are on the ring at once, and the player chooses which one to take first.</summary>
+        public bool pair;
+
+        /// <summary>Clouds hide the ring, except around the player. This changes how the level looks, not its rules.</summary>
+        public bool clouds;
 
         /// <summary>A gold dot shows up after these blue dots: 2 means after the second one. Null or empty for none.</summary>
         public int[] gold;

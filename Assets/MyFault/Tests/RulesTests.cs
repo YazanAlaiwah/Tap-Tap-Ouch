@@ -70,7 +70,7 @@ namespace MyFault.Tests
             run.Tap();
             Assert.Less(Run.Distance(run.GetSpike(0).angle, Run.ToRadians(40)), 0.05, "the spike is where the second dot is planned");
             Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
-            Assert.GreaterOrEqual(run.Room(run.Dot.angle, run.Dot.side), Run.DotRoom);
+            Assert.GreaterOrEqual(run.Room(run.NextDot.angle, run.NextDot.side), Run.DotRoom);
         }
 
         [Test]
@@ -80,8 +80,8 @@ namespace MyFault.Tests
             RunFor(run, 0.35);
             run.Tap();
             Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
-            Assert.AreEqual(Run.ToRadians(300), run.Dot.angle);
-            Assert.AreEqual(1, run.Dot.side);
+            Assert.AreEqual(Run.ToRadians(300), run.NextDot.angle);
+            Assert.AreEqual(1, run.NextDot.side);
         }
 
         [Test]
@@ -115,9 +115,9 @@ namespace MyFault.Tests
             for (int i = 0; i < 20 * Run.StepsPerSecond; i++)
             {
                 Assert.AreEqual(StepResult.None, run.Step());
-                nearest = System.Math.Min(nearest, Run.Distance(run.Dot.angle, Run.ToRadians(200)));
-                ranAway |= run.Dot.direction > 0;
-                cameBack |= run.Dot.direction < 0;
+                nearest = System.Math.Min(nearest, Run.Distance(run.NextDot.angle, Run.ToRadians(200)));
+                ranAway |= run.NextDot.direction > 0;
+                cameBack |= run.NextDot.direction < 0;
             }
             Assert.IsTrue(ranAway && cameBack);
             Assert.That(nearest, Is.EqualTo(Run.RunRoom).Within(0.02));
@@ -181,6 +181,85 @@ namespace MyFault.Tests
                 while (run.Angle < Run.ToRadians(90) - spikeSide * away) Assert.AreEqual(StepResult.None, run.Step());
                 run.Tap();
                 Assert.AreEqual(close, run.CloseSpike, away + " away");
+            }
+        }
+
+        [Test]
+        public void PlayerIsFasterOnTheRoadOnly()
+        {
+            Level level = Simple(new Spot(300, -1));
+            level.roads = new[] { new Road(60, 90) };
+            var run = new Run(level);
+            for (int i = 0; i < 4 * Run.StepsPerSecond; i++)
+            {
+                double degrees = run.Angle % Run.Tau * 180 / System.Math.PI;
+                Assert.That(run.Speed, Is.EqualTo(degrees >= 60 && degrees < 150 ? 2 * Run.RoadBoost : 2).Within(0.0001), degrees + " degrees");
+                run.Step();
+            }
+            Assert.Greater(run.Angle, Run.Tau, "more than one lap");
+        }
+
+        [Test]
+        public void TwoDotsCanBeTakenInAnyOrder([Values(true, false)] bool secondFirst)
+        {
+            // Both are ahead: the first one outside, the second one a bit further inside.
+            Level level = Simple(new Spot(90, 1), new Spot(150, -1), new Spot(270, 1));
+            level.pair = true;
+            var run = new Run(level);
+            Assert.AreEqual(2, run.DotSlots);
+            Assert.IsTrue(run.GetDot(0).there && run.GetDot(1).there);
+            Assert.AreEqual(0, run.NextDot.number);
+            if (secondFirst)
+            {
+                RunFor(run, 0.2);
+                run.Tap();
+            }
+
+            Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
+            int slot = secondFirst ? 1 : 0;
+            Assert.AreEqual(slot, run.LastSlot);
+            Assert.AreEqual(slot, run.LastDot.number);
+            Assert.AreEqual(2, run.GetDot(slot).number, "the third dot takes the free place");
+            Assert.AreEqual(1 - slot, run.GetDot(1 - slot).number, "the other one waits");
+            Assert.AreEqual(2, run.DotsLeft);
+        }
+
+        [Test]
+        public void LastOfTwoDotsWins()
+        {
+            Level level = Simple(new Spot(90, 1), new Spot(180, 1), new Spot(270, 1));
+            level.pair = true;
+            var run = new Run(level);
+            Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
+            Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
+            Assert.IsFalse(run.GetDot(1).there, "no dots are left for this place");
+            Assert.AreEqual(2, run.NextDot.number);
+            Assert.AreEqual(StepResult.Won, RunFor(run, 3));
+        }
+
+        [Test]
+        public void TwoDotsKeepApart()
+        {
+            // The second dot is planned right on the first one.
+            Level level = Simple(new Spot(150, 1), new Spot(152, -1));
+            level.pair = true;
+            var run = new Run(level);
+            Assert.GreaterOrEqual(Run.Distance(run.GetDot(0).angle, run.GetDot(1).angle), Run.PairRoom);
+        }
+
+        [Test]
+        public void CloudsChangeNoRules()
+        {
+            Level level = Simple(new Spot(90, 1), new Spot(200, -1), new Spot(300, 1));
+            var clear = new Run(level);
+            var cloudy = new Run(new Level { number = 1, speed = level.speed, spikes = level.spikes, dots = level.dots, clouds = true });
+            for (int i = 0; i < 5 * Run.StepsPerSecond; i++)
+            {
+                if (i % 70 == 69) { clear.Tap(); cloudy.Tap(); }
+                StepResult result = clear.Step();
+                Assert.AreEqual(result, cloudy.Step());
+                Assert.AreEqual(clear.Angle, cloudy.Angle);
+                if (result == StepResult.Won || result == StepResult.Lost) break;
             }
         }
 

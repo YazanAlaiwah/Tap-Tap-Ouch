@@ -2,7 +2,7 @@ using System;
 
 namespace MyFault.Tools
 {
-    /// <summary>The levels made by hand: the first three, which teach the game, and one joke in each world.</summary>
+    /// <summary>The levels made by hand: the first three, which teach the game, and two jokes.</summary>
     static class HandMade
     {
         static Spot Out(int deg) => new Spot(deg, 1);
@@ -28,26 +28,6 @@ namespace MyFault.Tools
                     level.pulse = 0.3f;
                     return level;
                 }
-                case 51:
-                {
-                    Level level = Make(1.45f, "Remember level 1?", Out(100), In(250));
-                    level.fade = true;
-                    return level;
-                }
-                case 71:
-                {
-                    Level level = Make(1.75f, "Do nothing. Again.", Out(170), Out(20), Out(200), Out(60));
-                    level.turn = true;
-                    return level;
-                }
-                case 91:
-                {
-                    Level level = Make(1.75f, "Do nothing. Last time. Promise.", Out(165), Out(45), Out(245), Out(85), Out(285));
-                    level.spikes = AllRoundInside();
-                    level.turn = true;
-                    level.fade = true;
-                    return level;
-                }
             }
             return null;
         }
@@ -64,15 +44,14 @@ namespace MyFault.Tools
                 case 12: return "Now slow. Now fast.";
                 case 14: return "Your spikes fade. They still hurt.";
                 case 16: return "Every dot turns you around.";
-                case 20: return "Boss level. Take the gold.";
-                case 21: return "Slow. Fast. Slow. Fast.";
-                case 40: return "Boss level. Mind the speed.";
-                case 41: return "Spikes fade. They're still there.";
-                case 60: return "Boss level. Good memory?";
-                case 61: return "Blue dots turn you around.";
-                case 80: return "Boss level. Back and forth.";
-                case 81: return "Now everything together.";
-                case 100: return "Level 100. This one is on you.";
+                case 21: return "Fast road. Hold on.";
+                case 23: return "Two fast roads.";
+                case 25: return "A very long one.";
+                case 27: return "Two dots. Which one first?";
+                case 35: return "Clouds! Remember your spikes.";
+                case 38: return "It runs into the clouds.";
+                case 42: return "Now everything together.";
+                case 50: return "The last one. This one is on you.";
             }
             return null;
         }

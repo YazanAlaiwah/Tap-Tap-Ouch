@@ -7,7 +7,7 @@ namespace MyFault
     [AutoStaticsCleanup]
     public static partial class Levels
     {
-        public const int PerWorld = 20;
+        public const int PerWorld = 10;
 
         static Level[] all;
 

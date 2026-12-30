@@ -8,7 +8,9 @@ namespace MyFault
         public static readonly Color Ink = Hex(0x1B1712);
         public static readonly Color Player = Hex(0xFFFFFF);
         public static readonly Color Dot = Hex(0x2B4BFF);
-        public static readonly Color Gold = Hex(0xFF8A00);
+        public static readonly Color Cloud = Hex(0xB3B9C0);
+        public static readonly Color CloudShade = Hex(0x8A929C);
+        public static readonly Color Road = Hex(0xE0006C);
         public static readonly Color Lost = Hex(0xF4553A);
         public static readonly Color Won = Hex(0x2B4BFF);
         public static readonly Color WonInk = Hex(0xFFFFFF);
@@ -23,7 +25,13 @@ namespace MyFault
             Hex(0xFF9EC4)  // 5 pink
         };
 
+        static readonly Color YellowGold = Hex(0xFFD91A);
+        static readonly Color OrangeGold = Hex(0xFF8A00);
+
         public static Color World(int world) => Worlds[(world - 1) % Worlds.Length];
+
+        /// <summary>The gold dot is yellow. On the yellow background it is orange, so it still stands out.</summary>
+        public static Color Gold(int world) => (world - 1) % Worlds.Length == 0 ? OrangeGold : YellowGold;
 
         public static Color Fade(Color color, float alpha)
         {

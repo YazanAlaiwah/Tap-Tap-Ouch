@@ -4,20 +4,35 @@ using UnityEngine;
 
 namespace MyFault
 {
-    /// <summary>Draws the ring, the player, the dots and the spikes.</summary>
+    /// <summary>Draws the ring, the player, the dots, the spikes, the fast roads and the clouds.</summary>
     public sealed class RingView : MonoBehaviour
     {
         // Sizes compared to the ring's radius.
         const float Offset = 0.14f, DotSize = 0.17f, PlayerSize = 0.184f, CoreSize = 0.132f, SpikeWidth = 0.15f, SpikeLength = 0.26f;
         const float GoldRimSize = 0.25f, GoldSize = 0.2f, GoldStarSize = 0.13f;
+        const float ArrowSize = 0.043f;
+        const float GapSize = 0.8f, NoClouds = 2.6f;
         const float Radius = 3f;
         const int TrailLength = 9;
+
+        // A fast road is exactly as thick as the line of the ring picture.
+        const float RoadWidth = 0.045f;
+
+        // The middle of the gap in the clouds is this far ahead of the player, in radians.
+        const float GapLead = 0.38f;
+
+        const float ArrowGap = 0.16f, ArrowSpeed = 1.1f;
+
+        // What is drawn over what. The menus are at 100, over everything.
+        const int SpikeOrder = 3, HitSpikeOrder = 5, TrailOrder = 8, BitOrder = 13;
 
         [SerializeField] Game game;
         [SerializeField] Camera view;
         [SerializeField] Transform shaker;
         [SerializeField] SpriteRenderer ring;
-        [SerializeField] SpriteRenderer dot;
+        [SerializeField] SpriteRenderer[] dots;
+        [SerializeField] LineRenderer[] roads;
+        [SerializeField] Clouds clouds;
         [SerializeField] SpriteRenderer goldRim;
         [SerializeField] SpriteRenderer gold;
         [SerializeField] SpriteRenderer goldStar;
@@ -25,6 +40,7 @@ namespace MyFault
         [SerializeField] SpriteRenderer playerCore;
         [SerializeField] TMP_Text number;
         [SerializeField] SpriteRenderer spikePrefab;
+        [SerializeField] SpriteRenderer arrowPrefab;
         [SerializeField] SpriteRenderer bitPrefab;
 
         [Header("Feel")]
@@ -34,6 +50,8 @@ namespace MyFault
         [SerializeField] float spikeGrowTime = 0.14f;
         [SerializeField] float flashTime = 0.28f;
         [SerializeField, Range(0, 1)] float flashStrength = 0.6f;
+        [SerializeField] float cloudsComeTime = 0.55f;
+        [SerializeField] float cloudsGoTime = 0.25f;
 
         struct Bit
         {
@@ -48,8 +66,10 @@ namespace MyFault
         readonly Vector3[] trailPlace = new Vector3[TrailLength];
         readonly List<Bit> bits = new List<Bit>();
         readonly Stack<SpriteRenderer> freeBits = new Stack<SpriteRenderer>();
+        readonly List<SpriteRenderer> arrows = new List<SpriteRenderer>();
+        float[] dotAge;
 
-        float shake, bump, flash, dotAge, goldAge, clock, side = 1;
+        float shake, bump, flash, goldAge, clock, clearSky = 1, gapLead, side = 1;
         int closeSpike = -1;
         float trailWait;
         int trailCount;
@@ -59,6 +79,7 @@ namespace MyFault
 
         void Awake()
         {
+            dotAge = new float[dots.Length];
             for (int i = 0; i < TrailLength; i++) trail[i] = Instantiate(bitPrefab, shaker);
             foreach (SpriteRenderer sprite in trail) sprite.gameObject.SetActive(false);
         }
@@ -88,10 +109,32 @@ namespace MyFault
             trailCount = 0;
             foreach (SpriteRenderer sprite in trail) sprite.gameObject.SetActive(false);
             side = game.Run.Side;
-            dotAge = goldAge = 0;
+            System.Array.Clear(dotAge, 0, dotAge.Length);
+            goldAge = 0;
             shake = bump = flash = 0;
             closeSpike = -1;
+            clearSky = 1;
+            gapLead = GapLead * game.Run.Direction;
+            gold.color = Palette.Gold(Levels.WorldOf(game.Level.number));
+            LayRoads();
         }
+
+        void LayRoads()
+        {
+            for (int i = 0; i < roads.Length; i++)
+            {
+                bool there = i < RoadCount;
+                roads[i].gameObject.SetActive(there);
+                if (!there) continue;
+                Road road = game.Level.roads[i];
+                roads[i].widthMultiplier = RoadWidth * Radius;
+                roads[i].startColor = roads[i].endColor = Palette.Road;
+                roads[i].positionCount = road.length / 2 + 1;
+                for (int p = 0; p < roads[i].positionCount; p++) roads[i].SetPosition(p, Place(Run.ToRadians(road.from + p * 2), 1));
+            }
+        }
+
+        int RoadCount => game.Level.roads == null ? 0 : game.Level.roads.Length;
 
         void OnStateChanged(GameState state)
         {
@@ -106,7 +149,7 @@ namespace MyFault
         void OnDotCollected(int index)
         {
             bump = 1;
-            dotAge = 0;
+            dotAge[game.Run.LastSlot] = 0;
             bool last = game.Run.DotsLeft == 0;
             Burst(game.Run.LastDot.angle, game.Run.LastDot.side, last ? Palette.WonInk : Palette.Dot, last ? 26 : 10);
         }
@@ -116,7 +159,7 @@ namespace MyFault
         {
             Spike spike = game.Run.GetSpike(index);
             bump = 1;
-            Burst(spike.angle, spike.side, Palette.Gold, 16);
+            Burst(spike.angle, spike.side, gold.color, 16);
             Burst(spike.angle, spike.side, Palette.Ink, 8);
         }
 
@@ -138,7 +181,7 @@ namespace MyFault
             Run run = game.Run;
             GameState state = game.State;
             clock += dt;
-            dotAge += dt;
+            for (int i = 0; i < dotAge.Length; i++) dotAge[i] += dt;
             shake = Mathf.Max(0, shake - dt / shakeTime);
             bump = Mathf.Max(0, bump - dt * 4.5f);
             flash = Mathf.Max(0, flash - dt / flashTime);
@@ -158,12 +201,55 @@ namespace MyFault
             }
             number.transform.localScale = Vector3.one * (1 + bump * 0.18f);
 
+            DrawArrows(run, state);
             DrawSpikes(run, state, ink, dt);
-            DrawDot(run, state);
+            for (int i = 0; i < dots.Length; i++) DrawDot(run, state, i);
             DrawGold(run, state, dt);
             DrawPlayer(run, state, ink, dt);
+            DrawClouds(run, state, dt);
             DrawBits(dt);
         }
+
+        // Arrows run along the fast roads, the same way as the player.
+        void DrawArrows(Run run, GameState state)
+        {
+            int count = 0;
+            for (int i = 0; i < RoadCount; i++)
+            {
+                Road road = game.Level.roads[i];
+                float length = (float)Run.ToRadians(road.length);
+                int here = Mathf.FloorToInt(length / ArrowGap);
+                for (int a = 0; a < here; a++)
+                {
+                    if (count == arrows.Count) arrows.Add(Instantiate(arrowPrefab, shaker));
+                    SpriteRenderer arrow = arrows[count++];
+                    float along = Mathf.Repeat(a / (float)here + run.Direction * clock * ArrowSpeed / length, 1) * length;
+                    double angle = Run.ToRadians(road.from) + along;
+                    float size = ArrowSize * Radius * Mathf.Clamp01(Mathf.Min(along, length - along) / 0.12f);
+                    arrow.gameObject.SetActive(true);
+                    arrow.transform.localPosition = Place(angle, 1);
+                    arrow.transform.localRotation = Quaternion.Euler(0, 0, -(float)angle * Mathf.Rad2Deg + (run.Direction > 0 ? 0 : 180));
+                    arrow.transform.localScale = new Vector3(size, size, 1);
+                    arrow.color = Palette.Player;
+                }
+            }
+            for (int i = count; i < arrows.Count; i++) arrows[i].gameObject.SetActive(false);
+        }
+
+        // The clouds come when the player starts, and go away at the end so everyone sees what happened.
+        void DrawClouds(Run run, GameState state, float dt)
+        {
+            bool come = game.Level.clouds && state == GameState.Playing;
+            clearSky = Mathf.MoveTowards(clearSky, come ? 0 : 1, dt / (come ? cloudsComeTime : cloudsGoTime));
+            gapLead = Mathf.MoveTowards(gapLead, GapLead * run.Direction, dt * 5);
+            clouds.gameObject.SetActive(clearSky < 1);
+            if (clearSky >= 1) return;
+            Vector3 gap = Place(run.Angle + AheadOfStep(run, state) + gapLead, 1);
+            clouds.Draw(gap, Mathf.Lerp(GapSize, NoClouds, clearSky * clearSky) * Radius, Radius, clock);
+        }
+
+        // Smooth movement between two fixed steps.
+        double AheadOfStep(Run run, GameState state) => state == GameState.Playing ? run.Direction * run.Speed * game.Leftover : 0;
 
         void DrawSpikes(Run run, GameState state, Color ink, float dt)
         {
@@ -189,21 +275,22 @@ namespace MyFault
                 if (game.Level.fade && spike.own && !inDanger && state == GameState.Playing) alpha = Mathf.Max(0.07f, 1 - Mathf.Max(0, spikeAge[i] - 0.5f) * 1.1f);
                 bool hit = state == GameState.Lost && i == run.HitSpike;
                 sprite.color = Palette.Fade(hit ? Palette.Player : ink, alpha);
-                sprite.sortingOrder = hit ? 3 : 1;
+                sprite.sortingOrder = hit ? HitSpikeOrder : SpikeOrder;
                 spikeAge[i] += dt;
             }
         }
 
-        void DrawDot(Run run, GameState state)
+        void DrawDot(Run run, GameState state, int slot)
         {
-            bool visible = state != GameState.Won && run.DotsLeft > 0;
-            dot.gameObject.SetActive(visible);
+            Dot dot = slot < run.DotSlots ? run.GetDot(slot) : default;
+            bool visible = state != GameState.Won && dot.there;
+            dots[slot].gameObject.SetActive(visible);
             if (!visible) return;
-            float size = DotSize * Radius * Ease.OutBack(dotAge / 0.2f) * (1 + 0.06f * Mathf.Sin(clock * 7));
-            double ahead = state == GameState.Playing ? run.Dot.direction * game.Level.move * game.Leftover : 0;
-            dot.transform.localPosition = Place(run.Dot.angle + ahead, 1 + run.Dot.side * Offset);
-            dot.transform.localScale = new Vector3(size, size, 1);
-            dot.color = Palette.Dot;
+            float size = DotSize * Radius * Ease.OutBack(dotAge[slot] / 0.2f) * (1 + 0.06f * Mathf.Sin(clock * 7 + slot * 2));
+            double ahead = state == GameState.Playing ? dot.direction * game.Level.move * game.Leftover : 0;
+            dots[slot].transform.localPosition = Place(dot.angle + ahead, 1 + dot.side * Offset);
+            dots[slot].transform.localScale = new Vector3(size, size, 1);
+            dots[slot].color = Palette.Dot;
         }
 
         // A coin that starts to blink when its time is nearly over.
@@ -226,8 +313,7 @@ namespace MyFault
         void DrawPlayer(Run run, GameState state, Color ink, float dt)
         {
             side = Mathf.MoveTowards(side, run.Side, dt * 2 / jumpTime);
-            double ahead = state == GameState.Playing ? run.Direction * run.Speed * game.Leftover : 0;
-            Vector3 place = Place(run.Angle + ahead, 1 + side * Offset);
+            Vector3 place = Place(run.Angle + AheadOfStep(run, state), 1 + side * Offset);
             bool visible = state != GameState.Lost;
             playerRim.gameObject.SetActive(visible);
             playerCore.gameObject.SetActive(visible);
@@ -257,7 +343,7 @@ namespace MyFault
                 trail[i].transform.localPosition = trailPlace[i];
                 trail[i].transform.localScale = Vector3.one * (0.15f * Radius * strength);
                 trail[i].color = Palette.Fade(Palette.Player, 0.4f * strength);
-                trail[i].sortingOrder = 2;
+                trail[i].sortingOrder = TrailOrder;
             }
         }
 
@@ -271,7 +357,7 @@ namespace MyFault
                 sprite.transform.localPosition = place;
                 sprite.transform.localScale = Vector3.one * Random.Range(0.09f, 0.28f);
                 sprite.color = color;
-                sprite.sortingOrder = 6;
+                sprite.sortingOrder = BitOrder;
                 float direction = Random.value * Mathf.PI * 2;
                 bits.Add(new Bit { sprite = sprite, life = 1, speed = new Vector2(Mathf.Cos(direction), Mathf.Sin(direction)) * Random.Range(1.4f, 5.6f) });
             }
@@ -304,7 +390,7 @@ namespace MyFault
             if (Mathf.Approximately(aspect, view.aspect)) return;
             aspect = view.aspect;
             float reach = Radius * 1.3f;
-            view.orthographicSize = Mathf.Max(reach / 0.92f / aspect, reach / 0.56f);
+            view.orthographicSize = Mathf.Max(reach / 0.92f / aspect, reach / 0.53f);
         }
     }
 }
