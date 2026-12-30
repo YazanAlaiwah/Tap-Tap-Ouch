@@ -38,6 +38,12 @@ namespace MyFault
         /// <summary>The number of the dot that was just collected.</summary>
         public event Action<int> DotCollected;
 
+        /// <summary>The number of the spike that the gold dot just took away.</summary>
+        public event Action<int> GoldTaken;
+
+        /// <summary>The number of the spike that the last tap only just got away from.</summary>
+        public event Action<int> CloseCall;
+
         void Awake()
         {
             // Smooth on fast screens without asking old phones for more than they can do.
@@ -79,6 +85,7 @@ namespace MyFault
                 case GameState.Playing:
                     Run.Tap();
                     Tapped?.Invoke();
+                    if (Run.CloseSpike >= 0) CloseCall?.Invoke(Run.CloseSpike);
                     break;
                 case GameState.Lost:
                     if (stateTime < ResultPause) return;
@@ -110,8 +117,15 @@ namespace MyFault
             while (leftover >= Run.StepTime)
             {
                 leftover -= Run.StepTime;
+                int goldSpike = Run.GoldSpike;
                 StepResult result = Run.Step();
                 if (result == StepResult.None) continue;
+                if (result == StepResult.Gold)
+                {
+                    GoldTaken?.Invoke(goldSpike);
+                    continue;
+                }
+
                 if (result == StepResult.Lost)
                 {
                     LossesInARow++;

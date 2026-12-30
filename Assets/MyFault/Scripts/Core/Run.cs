@@ -2,7 +2,7 @@ using System;
 
 namespace MyFault
 {
-    public enum StepResult { None, Dot, Won, Lost }
+    public enum StepResult { None, Dot, Gold, Won, Lost }
 
     public struct Spike
     {
@@ -12,13 +12,19 @@ namespace MyFault
 
         /// <summary>A new spike is harmless until the player has moved away from it.</summary>
         public bool armed;
+
+        /// <summary>Taken away by a gold dot. It can't hurt any more.</summary>
+        public bool gone;
     }
 
-    /// <summary>Where a blue dot is on the ring.</summary>
+    /// <summary>Where a blue or gold dot is on the ring.</summary>
     public struct Dot
     {
         public double angle;
         public int side;
+
+        /// <summary>Which way a blue dot runs in levels with moving dots: 1 is clockwise.</summary>
+        public int direction;
     }
 
     /// <summary>
@@ -50,13 +56,29 @@ namespace MyFault
         // A new dot never appears right in front of the player.
         public const double PlayerRoom = 45 * Math.PI / 180;
 
+        // A running dot turns back when it gets this close to a spike on its own side.
+        public const double RunRoom = 30 * Math.PI / 180;
+
+        // A gold dot sits this far in front of the spike it takes away. The player can just reach it before that spike hurts.
+        public const double GoldGap = 24 * Math.PI / 180;
+
+        // Other things on the same side stay this far away from a gold dot.
+        const double GoldRoom = 26 * Math.PI / 180;
+
+        // A gold dot waits as long as the player needs to get there without stopping, and this much longer.
+        const double GoldExtraTime = 0.45;
+
+        // Jumping away from a spike this late, or landing this close behind one, is a close call.
+        public const double CloseArc = 0.29;
+
         const int DotStepDegrees = 5;
         const int MaxSpikes = 96;
 
         readonly Level level;
         readonly double slack;
         readonly Spike[] spikes = new Spike[MaxSpikes];
-        double grace;
+        double grace, goldLife;
+        Dot dot;
 
         public Level Level => level;
         public double Angle { get; private set; }
@@ -68,10 +90,24 @@ namespace MyFault
         public int SpikeCount { get; private set; }
 
         /// <summary>The blue dot to collect now.</summary>
-        public Dot Dot { get; private set; }
+        public Dot Dot => dot;
 
         /// <summary>The blue dot that was collected last.</summary>
         public Dot LastDot { get; private set; }
+
+        /// <summary>The gold dot. Only there while GoldSpike is not -1.</summary>
+        public Dot Gold { get; private set; }
+
+        /// <summary>The spike that disappears when the player takes the gold dot, or -1 if there is no gold dot now.</summary>
+        public int GoldSpike { get; private set; }
+
+        /// <summary>How much of its time the gold dot has left, from 1 to 0.</summary>
+        public double GoldLeft { get; private set; }
+
+        public int GoldTaken { get; private set; }
+
+        /// <summary>The spike that the last tap only just got away from, or -1. It changes nothing in the rules.</summary>
+        public int CloseSpike { get; private set; }
 
         /// <summary>The spike that ended the run, or -1.</summary>
         public int HitSpike { get; private set; }
@@ -109,8 +145,14 @@ namespace MyFault
             DotsCollected = other.DotsCollected;
             SpikeCount = other.SpikeCount;
             HitSpike = other.HitSpike;
-            Dot = other.Dot;
+            CloseSpike = other.CloseSpike;
+            dot = other.dot;
             LastDot = other.LastDot;
+            Gold = other.Gold;
+            GoldSpike = other.GoldSpike;
+            GoldLeft = other.GoldLeft;
+            GoldTaken = other.GoldTaken;
+            goldLife = other.goldLife;
             Array.Copy(other.spikes, spikes, other.SpikeCount);
         }
 
@@ -123,7 +165,10 @@ namespace MyFault
             Steps = 0;
             Taps = 0;
             DotsCollected = 0;
-            HitSpike = -1;
+            HitSpike = CloseSpike = GoldSpike = -1;
+            GoldTaken = 0;
+            GoldLeft = goldLife = 0;
+            Gold = default;
             SpikeCount = 0;
             if (level.spikes != null)
             {
@@ -140,10 +185,23 @@ namespace MyFault
         /// <summary>Leave a spike here and jump to the other side of the line.</summary>
         public void Tap()
         {
+            CloseSpike = NearSpike(Side, Direction);
+            if (CloseSpike < 0) CloseSpike = NearSpike(-Side, -Direction);
             if (SpikeCount < MaxSpikes)
                 spikes[SpikeCount++] = new Spike { angle = Angle, side = Side, own = true };
             Side = -Side;
             Taps++;
+        }
+
+        // A spike that hurts, on this side of the line and very near in this direction, or -1.
+        int NearSpike(int side, int direction)
+        {
+            for (int i = 0; i < SpikeCount; i++)
+            {
+                Spike spike = spikes[i];
+                if (spike.side == side && spike.armed && !spike.gone && Ahead(Angle, spike.angle, direction) < CloseArc) return i;
+            }
+            return -1;
         }
 
         /// <summary>Move forward by one fixed step.</summary>
@@ -156,6 +214,7 @@ namespace MyFault
             double hit = HitArc + slack;
             for (int i = 0; i < SpikeCount; i++)
             {
+                if (spikes[i].gone) continue;
                 double distance = Distance(spikes[i].angle, Angle);
                 if (!spikes[i].armed)
                 {
@@ -168,19 +227,95 @@ namespace MyFault
                 }
             }
 
+            if (level.move > 0) MoveDot();
             double collect = Math.Max(0.04, CollectArc - slack);
-            if (Dot.side != Side || Distance(Dot.angle, Angle) >= collect) return StepResult.None;
+            if (dot.side != Side || Distance(dot.angle, Angle) >= collect) return GoldSpike < 0 ? StepResult.None : StepGold(collect);
 
             DotsCollected++;
-            LastDot = Dot;
+            LastDot = dot;
             if (DotsLeft == 0) return StepResult.Won;
-            PlaceDot();
             if (level.turn)
             {
                 Direction = -Direction;
                 grace = TurnGrace;
             }
+            PlaceDot();
+            if (level.gold != null && Array.IndexOf(level.gold, DotsCollected) >= 0) PlaceGold();
             return StepResult.Dot;
+        }
+
+        StepResult StepGold(double collect)
+        {
+            if (Gold.side == Side && Distance(Gold.angle, Angle) < collect)
+            {
+                spikes[GoldSpike].gone = true;
+                GoldSpike = -1;
+                GoldTaken++;
+                return StepResult.Gold;
+            }
+
+            GoldLeft -= StepTime / goldLife;
+            if (GoldLeft <= 0) GoldSpike = -1;
+            return StepResult.None;
+        }
+
+        // The blue dot runs along the ring and turns back before a spike. Between two close spikes it has to wait.
+        void MoveDot()
+        {
+            for (int turns = 0; turns < 2; turns++)
+            {
+                double next = dot.angle + dot.direction * level.move * StepTime;
+                if (CanRun(next))
+                {
+                    dot.angle = next;
+                    return;
+                }
+                dot.direction = -dot.direction;
+            }
+        }
+
+        bool CanRun(double next)
+        {
+            for (int i = 0; i < SpikeCount; i++)
+            {
+                if (spikes[i].gone || spikes[i].side != dot.side) continue;
+                double distance = Distance(spikes[i].angle, next);
+                if (distance < RunRoom && distance < Distance(spikes[i].angle, dot.angle)) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Puts a gold dot right in front of the player's oldest spike, on the side where the player is now if there is one.
+        /// If there is no free place in front of any of them, there is no gold dot this time.
+        /// </summary>
+        void PlaceGold()
+        {
+            GoldSpike = -1;
+            for (int flip = 1; flip >= -1; flip -= 2)
+            {
+                int side = Side * flip;
+                for (int i = 0; i < SpikeCount; i++)
+                {
+                    if (!spikes[i].own || spikes[i].gone || spikes[i].side != side) continue;
+                    double angle = spikes[i].angle - Direction * GoldGap;
+                    double way = Ahead(Angle, angle, Direction);
+                    if (way < PlayerRoom || way > Tau - PlayerRoom || !IsFreeForGold(angle, side, i)) continue;
+                    Gold = new Dot { angle = angle, side = side };
+                    GoldSpike = i;
+                    GoldLeft = 1;
+                    goldLife = way / (level.speed * (1 - level.pulse)) + GoldExtraTime;
+                    return;
+                }
+            }
+        }
+
+        bool IsFreeForGold(double angle, int side, int ownSpike)
+        {
+            if (dot.side == side && Distance(dot.angle, angle) < GoldRoom) return false;
+            for (int i = 0; i < SpikeCount; i++)
+                if (i != ownSpike && !spikes[i].gone && spikes[i].side == side && Distance(spikes[i].angle, angle) < GoldRoom) return false;
+            return true;
         }
 
         /// <summary>
@@ -204,7 +339,7 @@ namespace MyFault
                         double room = Math.Min(Room(angle, side), DotRoom);
                         if (room <= mostRoom) continue;
                         mostRoom = room;
-                        Dot = new Dot { angle = angle, side = side };
+                        dot = new Dot { angle = angle, side = side, direction = Direction };
                         if (room >= DotRoom) return;
                     }
                 }
@@ -219,6 +354,7 @@ namespace MyFault
             double room = Tau;
             for (int i = 0; i < SpikeCount; i++)
             {
+                if (spikes[i].gone) continue;
                 double distance = Distance(spikes[i].angle, angle);
                 room = Math.Min(room, spikes[i].side == side ? distance : distance * 2);
             }
@@ -231,6 +367,13 @@ namespace MyFault
             double d = Math.Abs(a - b);
             d -= Tau * Math.Floor(d / Tau);
             return d > Math.PI ? Tau - d : d;
+        }
+
+        /// <summary>How far it is from one angle to another when going only this way.</summary>
+        public static double Ahead(double from, double to, int direction)
+        {
+            double d = (to - from) * direction;
+            return d - Tau * Math.Floor(d / Tau);
         }
 
         public static double ToRadians(int degrees) => degrees * Math.PI / 180.0;

@@ -87,11 +87,12 @@ namespace MyFault.Tools
             for (int i = 0; i < run.SpikeCount; i++)
             {
                 Spike a = run.GetSpike(i);
+                if (a.gone) continue;
                 double nearest = 0.6;
                 for (int j = 0; j < i; j++)
                 {
                     Spike b = run.GetSpike(j);
-                    if (a.side == b.side) nearest = Math.Min(nearest, Run.Distance(a.angle, b.angle));
+                    if (a.side == b.side && !b.gone) nearest = Math.Min(nearest, Run.Distance(a.angle, b.angle));
                 }
                 used += nearest;
             }
@@ -99,7 +100,7 @@ namespace MyFault.Tools
         }
 
         /// <summary>Play these taps exactly. Returns true for a win.</summary>
-        public static bool Replay(Level level, int[] taps, out double seconds)
+        public static bool Replay(Level level, int[] taps, out double seconds, out int golds)
         {
             var run = new Run(level);
             int next = 0;
@@ -110,6 +111,7 @@ namespace MyFault.Tools
                 result = run.Step();
             }
             seconds = run.Time;
+            golds = run.GoldTaken;
             return result == StepResult.Won && next == taps.Length;
         }
 
@@ -153,6 +155,50 @@ namespace MyFault.Tools
                 chance *= done[i] / (double)tried[i];
             }
             return chance;
+        }
+
+        /// <summary>
+        /// How often a gold dot really shows up when it should, for a player who follows no plan: jumps for the next dot
+        /// and away from spikes, sometimes early and sometimes late. 0 if this player never gets that far.
+        /// </summary>
+        public static double GoldShows(Level level, int tries, int seed)
+        {
+            int due = 0, shown = 0;
+            for (int t = 0; t < tries; t++)
+            {
+                var random = new Random(seed + t);
+                var run = new Run(level);
+                double early = 0.6, dodge = 0.35;
+                int lastTap = -MinStepsBetweenTaps;
+                StepResult result = StepResult.None;
+                while (run.Steps < 40 * Run.StepsPerSecond && result != StepResult.Won && result != StepResult.Lost)
+                {
+                    bool wants = run.Dot.side != run.Side && Run.Ahead(run.Angle, run.Dot.angle, run.Direction) < early || SpikeAhead(run, dodge);
+                    if (wants && run.Steps - lastTap >= MinStepsBetweenTaps)
+                    {
+                        run.Tap();
+                        lastTap = run.Steps;
+                        dodge = 0.16 + random.NextDouble() * 0.6;
+                    }
+                    result = run.Step();
+                    if (result != StepResult.Dot) continue;
+                    early = 0.2 + random.NextDouble() * 1.2;
+                    if (Array.IndexOf(level.gold, run.DotsCollected) < 0) continue;
+                    due++;
+                    if (run.GoldSpike >= 0) shown++;
+                }
+            }
+            return due < tries / 4 ? 0 : shown / (double)due;
+        }
+
+        static bool SpikeAhead(Run run, double within)
+        {
+            for (int i = 0; i < run.SpikeCount; i++)
+            {
+                Spike spike = run.GetSpike(i);
+                if (spike.side == run.Side && spike.armed && !spike.gone && Run.Ahead(run.Angle, spike.angle, run.Direction) < within) return true;
+            }
+            return false;
         }
 
         // Plays the taps and reports every new dot, and one more after the last dot. Stops when the answer is false.

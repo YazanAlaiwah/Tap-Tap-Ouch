@@ -8,6 +8,7 @@ namespace MyFault
         public static readonly Color Ink = Hex(0x1B1712);
         public static readonly Color Player = Hex(0xFFFFFF);
         public static readonly Color Dot = Hex(0x2B4BFF);
+        public static readonly Color Gold = Hex(0xFF8A00);
         public static readonly Color Lost = Hex(0xF4553A);
         public static readonly Color Won = Hex(0x2B4BFF);
         public static readonly Color WonInk = Hex(0xFFFFFF);

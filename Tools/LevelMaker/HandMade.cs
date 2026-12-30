@@ -58,8 +58,13 @@ namespace MyFault.Tools
             {
                 case 4: return "Two spikes are already here. Not your fault. Yet.";
                 case 5: return "Fewer taps, fewer spikes.";
+                case 6: return "This dot runs away.";
+                case 8: return "Gold takes a spike away. Be quick.";
                 case 10: return "A tricky one.";
-                case 20: return "Boss level.";
+                case 12: return "Now slow. Now fast.";
+                case 14: return "Your spikes fade. They still hurt.";
+                case 16: return "Every dot turns you around.";
+                case 20: return "Boss level. Take the gold.";
                 case 21: return "Slow. Fast. Slow. Fast.";
                 case 40: return "Boss level. Mind the speed.";
                 case 41: return "Spikes fade. They're still there.";

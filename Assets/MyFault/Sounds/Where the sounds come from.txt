@@ -5,6 +5,8 @@ Naming Kenney is not required, but the settings screen does it.
 Interface Sounds, https://opengameart.org/content/interface-sounds
   Tap.ogg     drop_002.ogg
   Dot.ogg     pluck_002.ogg
+  Gold.ogg    confirmation_002.ogg
+  Close.ogg   glass_002.ogg
   Hit.ogg     bong_001.ogg
   Button.ogg  select_002.ogg
 

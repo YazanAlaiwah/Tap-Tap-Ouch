@@ -104,6 +104,87 @@ namespace MyFault.Tests
         }
 
         [Test]
+        public void RunningDotTurnsBackBeforeASpike()
+        {
+            Level level = Simple(new Spot(100, -1));
+            level.move = 0.5f;
+            level.spikes = new[] { new Spot(200, -1) };
+            var run = new Run(level);
+            double nearest = Run.Tau;
+            bool ranAway = false, cameBack = false;
+            for (int i = 0; i < 20 * Run.StepsPerSecond; i++)
+            {
+                Assert.AreEqual(StepResult.None, run.Step());
+                nearest = System.Math.Min(nearest, Run.Distance(run.Dot.angle, Run.ToRadians(200)));
+                ranAway |= run.Dot.direction > 0;
+                cameBack |= run.Dot.direction < 0;
+            }
+            Assert.IsTrue(ranAway && cameBack);
+            Assert.That(nearest, Is.EqualTo(Run.RunRoom).Within(0.02));
+        }
+
+        // The first tap leaves a spike outside at about 40 degrees. The gold dot after the first blue dot sits just in front of it.
+        static Run RunToTheGold(bool gold)
+        {
+            Level level = Simple(new Spot(120, -1), new Spot(200, 1));
+            if (gold) level.gold = new[] { 1 };
+            var run = new Run(level);
+            RunFor(run, 0.35);
+            run.Tap();
+            Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
+            return run;
+        }
+
+        [Test]
+        public void GoldTakesTheSpikeAway()
+        {
+            Run run = RunToTheGold(true);
+            Assert.AreEqual(0, run.GoldSpike);
+            Assert.That(Run.Ahead(run.Gold.angle, run.GetSpike(0).angle, 1), Is.EqualTo(Run.GoldGap).Within(0.001));
+            RunFor(run, 1.2);
+            run.Tap();
+            Assert.AreEqual(StepResult.Gold, RunFor(run, 3));
+            Assert.IsTrue(run.GetSpike(0).gone);
+            Assert.AreEqual(-1, run.GoldSpike);
+            Assert.AreEqual(StepResult.Won, RunFor(run, 3), "the way past the old spike is free");
+        }
+
+        [Test]
+        public void TheSpikeStaysWithoutTheGold()
+        {
+            Run run = RunToTheGold(false);
+            Assert.AreEqual(-1, run.GoldSpike);
+            RunFor(run, 1.2);
+            run.Tap();
+            Assert.AreEqual(StepResult.Lost, RunFor(run, 3));
+            Assert.AreEqual(0, run.HitSpike);
+        }
+
+        [Test]
+        public void GoldDoesNotWaitForever()
+        {
+            Run run = RunToTheGold(true);
+            Assert.AreEqual(StepResult.None, RunFor(run, 3.5));
+            Assert.AreEqual(-1, run.GoldSpike);
+            Assert.IsFalse(run.GetSpike(0).gone);
+        }
+
+        [Test]
+        public void LateJumpIsACloseCall([Values(1, -1)] int spikeSide)
+        {
+            // Outside, the player jumps just before the spike. Inside, the player lands just behind it.
+            Level level = Simple(new Spot(300, 1));
+            level.spikes = new[] { new Spot(90, spikeSide) };
+            foreach ((double away, int close) in new[] { (0.6, -1), (0.2, 0) })
+            {
+                var run = new Run(level);
+                while (run.Angle < Run.ToRadians(90) - spikeSide * away) Assert.AreEqual(StepResult.None, run.Step());
+                run.Tap();
+                Assert.AreEqual(close, run.CloseSpike, away + " away");
+            }
+        }
+
+        [Test]
         public void ResetGivesACleanRun()
         {
             Level level = Simple(new Spot(90, 1), new Spot(200, 1));

@@ -16,6 +16,8 @@ namespace MyFault
         [Header("Clips")]
         [SerializeField] AudioClip tap;
         [SerializeField] AudioClip dot;
+        [SerializeField] AudioClip gold;
+        [SerializeField] AudioClip close;
         [SerializeField] AudioClip hit;
         [SerializeField] AudioClip lose;
         [SerializeField] AudioClip win;
@@ -25,6 +27,8 @@ namespace MyFault
         [Header("Loudness")]
         [SerializeField, Range(0, 1)] float tapVolume = 0.45f;
         [SerializeField, Range(0, 1)] float dotVolume = 0.7f;
+        [SerializeField, Range(0, 1)] float goldVolume = 0.8f;
+        [SerializeField, Range(0, 1)] float closeVolume = 0.7f;
         [SerializeField, Range(0, 1)] float hitVolume = 0.7f;
         [SerializeField, Range(0, 1)] float jingleVolume = 0.85f;
         [SerializeField, Range(0, 1)] float buttonVolume = 0.5f;
@@ -38,6 +42,8 @@ namespace MyFault
             game.StateChanged += OnStateChanged;
             game.Tapped += OnTapped;
             game.DotCollected += OnDotCollected;
+            game.GoldTaken += OnGoldTaken;
+            game.CloseCall += OnCloseCall;
         }
 
         void OnDisable()
@@ -45,12 +51,17 @@ namespace MyFault
             game.StateChanged -= OnStateChanged;
             game.Tapped -= OnTapped;
             game.DotCollected -= OnDotCollected;
+            game.GoldTaken -= OnGoldTaken;
+            game.CloseCall -= OnCloseCall;
         }
 
         public void Button() => Play(button, buttonVolume, 1);
 
         // Jumping out sounds a little higher than jumping in.
         void OnTapped() => Play(tap, tapVolume, (game.Run.Side > 0 ? 0.84f : 0.7f) * Random.Range(0.97f, 1.03f));
+
+        void OnGoldTaken(int spike) => Play(gold, goldVolume, 1);
+        void OnCloseCall(int spike) => Play(close, closeVolume, 1);
 
         void OnDotCollected(int index)
         {

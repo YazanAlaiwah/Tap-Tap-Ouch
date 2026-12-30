@@ -12,6 +12,7 @@ namespace MyFault.Tools
     /// Makes the first 100 levels: 5 worlds of 20. For each place it invents many levels,
     /// lets the robot play them, and keeps the one closest to the difficulty wanted there.
     /// Run from the project folder:  dotnet run -c Release --project Tools/LevelMaker
+    /// With a folder and a number, for example ". 20", it only tries the first 20 levels and saves nothing.
     /// </summary>
     static class Program
     {
@@ -24,11 +25,11 @@ namespace MyFault.Tools
         const double MinSeconds = 4.5, MaxSeconds = 19;
 
         // Chance of winning wanted at each place in a world. 10 is tricky, 11 is a break, 20 is the boss.
-        // The first three levels of the game are made by hand and easy; a new world gets one gentle level to show what is new.
+        // The first three levels of the game are made by hand and easy. A level that shows something new is a little gentler.
         static readonly double[] WantedInWorld1 =
         {
-            1.0, 1.0, 1.0, .88, .84, .80, .76, .72, .68, .52,
-            1.0, .74, .70, .66, .62, .58, .55, .52, .48, .36
+            1.0, 1.0, 1.0, .88, .82, .86, .76, .82, .70, .54,
+            1.0, .80, .66, .78, .60, .76, .56, .52, .48, .36
         };
 
         static readonly double[] WantedLater =
@@ -45,7 +46,7 @@ namespace MyFault.Tools
             public double Chance;
             public double Seconds;
             public double GoalSeconds;
-            public double RoomMs;
+            public int Golds;
         }
 
         static int Main(string[] args)
@@ -60,7 +61,8 @@ namespace MyFault.Tools
                 return 1;
             }
 
-            var made = new Made[Worlds * WorldSize];
+            bool tryOut = args.Length > 1;
+            var made = new Made[tryOut ? int.Parse(args[1]) : Worlds * WorldSize];
             var clock = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < made.Length; i++)
             {
@@ -76,9 +78,10 @@ namespace MyFault.Tools
                 made[i].Level.goal = made[i].GoalTaps.Length;
                 if (made[i].Level.tip == null) made[i].Level.tip = HandMade.Tip(number) ?? "";
                 Made m = made[i];
-                Console.WriteLine($"{number,3}  dots {m.Level.dots.Length,2}  start spikes {m.Level.spikes.Length}  speed {m.Level.speed:0.00}  goal {m.GoalTaps.Length,2}  {m.Seconds,4:0.0}s  win chance {m.Chance:P0}  {clock.Elapsed.TotalSeconds:0}s");
+                Console.WriteLine($"{number,3}  dots {m.Level.dots.Length,2}  start spikes {m.Level.spikes.Length}  speed {m.Level.speed:0.00}  goal {m.GoalTaps.Length,2}  {m.Seconds,4:0.0}s  win chance {m.Chance:P0}  {clock.Elapsed.TotalSeconds:0}s  {Extras(m.Level)}{(m.Golds > 0 ? $", star takes {m.Golds} gold" : "")}");
             }
 
+            if (tryOut) return 0;
             File.WriteAllText(Path.Combine(resources, "levels.json"), LevelsJson(made));
             File.WriteAllText(Path.Combine(tests, "solutions.json"), SolutionsJson(made));
             File.WriteAllText(Path.Combine(root, "Tools", "LevelMaker", "LEVELS.md"), Report(made));
@@ -102,7 +105,8 @@ namespace MyFault.Tools
                 foreach (Made idea in ideas)
                 {
                     // Skip levels that win themselves: those are kept for the jokes.
-                    if (idea == null || idea.GoalTaps.Length < 2 || idea.Seconds < MinSeconds || Math.Max(idea.Seconds, idea.GoalSeconds) > MaxSeconds) continue;
+                    // Where there is gold, the star needs it.
+                    if (idea == null || idea.Level.gold != null && idea.Golds == 0 || idea.GoalTaps.Length < 2 || idea.Seconds < MinSeconds || Math.Max(idea.Seconds, idea.GoalSeconds) > MaxSeconds) continue;
                     double miss = Math.Abs(idea.Chance - wanted);
                     if (miss >= bestMiss) continue;
                     best = idea;
@@ -123,6 +127,9 @@ namespace MyFault.Tools
             var level = new Level { spikes = StartSpikes(place == WorldSize ? 3 : 2, random) };
             switch (world)
             {
+                case 1:
+                    FirstWorld(level, place, random);
+                    break;
                 case 2:
                     level.pulse = Round(0.24 + 0.010 * place);
                     break;
@@ -146,7 +153,25 @@ namespace MyFault.Tools
             most = Math.Min(10, most + push / 2);
             level.speed = Round(Math.Min(MaxSpeed, speed + (random.NextDouble() - 0.5) * 0.12));
             level.dots = Dots(random.Next(fewest, most + 1), level, random);
+            if (level.gold != null) level.gold = GoldTimes(level.dots.Length, random);
             return level;
+        }
+
+        // The first 20 levels bring something new every two to four levels, so they never feel the same for long.
+        static void FirstWorld(Level level, int place, Random random)
+        {
+            if (place is 6 or 7 or 10 or 15 or 19 or 20) level.move = Round((place <= 7 ? 0.35 : 0.45) + random.NextDouble() * 0.25);
+            if (place is 8 or 9 or 10 or 13 or 17 or 18 or 20) level.gold = Array.Empty<int>();
+            if (place is 12 or 13 or 19 or 20) level.pulse = Round(0.30 + random.NextDouble() * 0.12);
+            if (place is 14 or 15 or 18) level.fade = true;
+            if (place is 16 or 17) level.turn = true;
+        }
+
+        // Gold comes once in a short level and twice in a longer one, when there are some spikes to take away.
+        static int[] GoldTimes(int dots, Random random)
+        {
+            int first = random.Next(2, Math.Max(3, dots - 2));
+            return dots >= 6 && first + 2 < dots ? new[] { first, random.Next(first + 2, dots) } : new[] { first };
         }
 
         static Spot[] StartSpikes(int count, Random random)
@@ -193,6 +218,7 @@ namespace MyFault.Tools
         /// <summary>Let the robot play the level. Null if it finds no comfortable way to win.</summary>
         static Made Check(Level level, int seed)
         {
+            if (level.gold != null && Solver.GoldShows(level, 80, seed) < 0.8) return null;
             int[] goal = Solver.Solve(level, 35, 30, 14, seed);
             if (goal == null) return null;
             Made made = null;
@@ -202,10 +228,10 @@ namespace MyFault.Tools
                 if (taps == null) break;
                 if (!(Solver.WinChance(level, taps, TapErrorMs, 240, seed) is double chance)) continue;
                 if (made != null && chance <= made.Chance) continue;
-                if (!Solver.Replay(level, taps, out double seconds)) continue;
-                made = new Made { Level = level, GoalTaps = goal, SafeTaps = taps, Chance = chance, Seconds = seconds, RoomMs = room };
+                if (!Solver.Replay(level, taps, out double seconds, out _)) continue;
+                made = new Made { Level = level, GoalTaps = goal, SafeTaps = taps, Chance = chance, Seconds = seconds };
             }
-            if (made == null || !Solver.Replay(level, goal, out made.GoalSeconds)) return null;
+            if (made == null || !Solver.Replay(level, goal, out made.GoalSeconds, out made.Golds)) return null;
             return made;
         }
 
@@ -217,7 +243,7 @@ namespace MyFault.Tools
             for (int i = 0; i < made.Length; i++)
             {
                 Level l = made[i].Level;
-                text.Append($"{{\"number\":{l.number},\"speed\":{l.speed:0.##},\"turn\":{(l.turn ? "true" : "false")},\"pulse\":{l.pulse:0.##},\"fade\":{(l.fade ? "true" : "false")},\"goal\":{l.goal},\"tip\":\"{l.tip}\",\"spikes\":{Spots(l.spikes)},\"dots\":{Spots(l.dots)}}}");
+                text.Append($"{{\"number\":{l.number},\"speed\":{l.speed:0.##},\"turn\":{(l.turn ? "true" : "false")},\"pulse\":{l.pulse:0.##},\"fade\":{(l.fade ? "true" : "false")},{(l.move > 0 ? $"\"move\":{l.move:0.##}," : "")}{(l.gold != null ? $"\"gold\":[{string.Join(",", l.gold)}]," : "")}\"goal\":{l.goal},\"tip\":\"{l.tip}\",\"spikes\":{Spots(l.spikes)},\"dots\":{Spots(l.dots)}}}");
                 text.Append(i < made.Length - 1 ? ",\n" : "\n");
             }
             return text.Append("]}\n").ToString();
@@ -228,6 +254,11 @@ namespace MyFault.Tools
         static string SolutionsJson(Made[] made) =>
             "{\"solutions\":[\n" + string.Join(",\n", made.Select(m => $"{{\"number\":{m.Level.number},\"goal\":[{string.Join(",", m.GoalTaps)}],\"safe\":[{string.Join(",", m.SafeTaps)}]}}")) + "\n]}\n";
 
+        static string Extras(Level l) => string.Join(", ", new[]
+        {
+            l.move > 0 ? "running dots" : null, l.gold != null ? "gold" : null, l.turn ? "turn" : null, l.pulse > 0 ? "slow-fast" : null, l.fade ? "fade" : null
+        }.Where(x => x != null));
+
         static string Report(Made[] made)
         {
             var text = new StringBuilder("# The first 100 levels\n\nMade by the level maker. \"Win chance\" is the robot's guess for a player who knows the level and taps with a normal human error. It is a guide to difficulty, not to fun.\n");
@@ -235,8 +266,7 @@ namespace MyFault.Tools
             {
                 if (i % WorldSize == 0) text.Append($"\n## World {i / WorldSize + 1}\n\n| Level | Dots | Start spikes | Speed | Extras | Tap goal | Seconds | Win chance |\n|---|---|---|---|---|---|---|---|\n");
                 Made m = made[i];
-                string extras = string.Join(", ", new[] { m.Level.turn ? "turn" : null, m.Level.pulse > 0 ? "slow-fast" : null, m.Level.fade ? "fade" : null }.Where(x => x != null));
-                text.Append($"| {m.Level.number} | {m.Level.dots.Length} | {m.Level.spikes.Length} | {m.Level.speed:0.00} | {extras} | {m.Level.goal} | {m.Seconds:0.0} | {m.Chance:P0} |\n");
+                text.Append($"| {m.Level.number} | {m.Level.dots.Length} | {m.Level.spikes.Length} | {m.Level.speed:0.00} | {Extras(m.Level)} | {m.Level.goal} | {m.Seconds:0.0} | {m.Chance:P0} |\n");
             }
             return text.ToString();
         }

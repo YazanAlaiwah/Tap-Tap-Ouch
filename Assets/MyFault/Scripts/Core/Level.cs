@@ -34,6 +34,12 @@ namespace MyFault
         /// <summary>The player's own spikes fade from view. They still hurt.</summary>
         public bool fade;
 
+        /// <summary>How fast the blue dots run along the ring, in radians per second. 0 means they stay where they are.</summary>
+        public float move;
+
+        /// <summary>A gold dot shows up after these blue dots: 2 means after the second one. Null or empty for none.</summary>
+        public int[] gold;
+
         /// <summary>Win with this many taps or fewer to get the star.</summary>
         public int goal;
 

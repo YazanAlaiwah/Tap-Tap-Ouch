@@ -30,6 +30,9 @@ namespace MyFault
         [SerializeField] TMP_Text soundName;
         [SerializeField] Button sound;
         [SerializeField] TMP_Text soundLabel;
+        [SerializeField] TMP_Text vibrationName;
+        [SerializeField] Button vibration;
+        [SerializeField] TMP_Text vibrationLabel;
         [SerializeField] Button back;
 
         float clock, side = 1;
@@ -40,6 +43,7 @@ namespace MyFault
             settings.onClick.AddListener(() => ShowSettings(true));
             back.onClick.AddListener(() => ShowSettings(false));
             sound.onClick.AddListener(SwitchSound);
+            vibration.onClick.AddListener(SwitchVibration);
         }
 
         void Start() => Show();
@@ -65,7 +69,7 @@ namespace MyFault
             sounds.Button();
             Progress.SetLatest(number);
             LoadLatest();
-            ShowSound();
+            ShowSwitches();
         }
 
         void Show()
@@ -81,7 +85,7 @@ namespace MyFault
             game.Load(Progress.Latest);
             Color color = Palette.World(Levels.WorldOf(Progress.Latest));
             panel.color = playLabel.color = settingsLabel.color = color;
-            settingsTitle.color = soundName.color = back.image.color = color;
+            settingsTitle.color = soundName.color = vibrationName.color = back.image.color = color;
             level.text = "LEVEL " + Progress.Latest;
         }
 
@@ -96,20 +100,33 @@ namespace MyFault
         {
             sounds.Button();
             settingsPanel.SetActive(show);
-            ShowSound();
+            ShowSwitches();
         }
 
         void SwitchSound()
         {
             Settings.Sound = !Settings.Sound;
             sounds.Button();
-            ShowSound();
+            ShowSwitches();
         }
 
-        void ShowSound()
+        void SwitchVibration()
         {
-            soundLabel.text = Settings.Sound ? "ON" : "OFF";
-            sound.image.color = Settings.Sound ? back.image.color : Palette.Off;
+            Settings.Vibration = !Settings.Vibration;
+            sounds.Button();
+            ShowSwitches();
+        }
+
+        void ShowSwitches()
+        {
+            Show(sound, soundLabel, Settings.Sound);
+            Show(vibration, vibrationLabel, Settings.Vibration);
+        }
+
+        void Show(Button button, TMP_Text label, bool on)
+        {
+            label.text = on ? "ON" : "OFF";
+            button.image.color = on ? back.image.color : Palette.Off;
         }
 
         void GoBack()

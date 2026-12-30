@@ -58,6 +58,7 @@ namespace MyFault.Tests
             Run star = Play(level, Get(number).goal, out StepResult result);
             Assert.AreEqual(StepResult.Won, result, "with the fewest taps");
             Assert.AreEqual(level.goal, star.Taps);
+            if (level.gold != null && level.gold.Length > 0) Assert.Greater(star.GoldTaken, 0, "the star needs the gold");
             Assert.Less(star.Time, 20, "seconds");
 
             Play(level, Get(number).safe, out result);
@@ -97,20 +98,21 @@ namespace MyFault.Tests
             for (int i = 0; i < run.SpikeCount; i++)
             {
                 Spike spike = run.GetSpike(i);
+                if (spike.gone) continue;
                 double degrees = Run.Distance(spike.angle, run.Dot.angle) * Mathf.Rad2Deg;
                 Assert.Greater(degrees, spike.side == run.Dot.side ? 25 : 12.5, $"dot {run.DotsCollected + 1} after {run.Taps} taps");
             }
             Assert.Greater(Run.Distance(run.Angle, run.Dot.angle) * Mathf.Rad2Deg, 44);
         }
 
-        static double Ahead(Run run, double angle) => ((angle - run.Angle) * run.Direction % Run.Tau + Run.Tau) % Run.Tau;
+        static double Ahead(Run run, double angle) => Run.Ahead(run.Angle, angle, run.Direction);
 
         static bool SpikeIsNext(Run run)
         {
             for (int i = 0; i < run.SpikeCount; i++)
             {
                 Spike spike = run.GetSpike(i);
-                if (spike.side == run.Side && spike.armed && Ahead(run, spike.angle) < 0.3) return true;
+                if (spike.side == run.Side && spike.armed && !spike.gone && Ahead(run, spike.angle) < 0.3) return true;
             }
             return false;
         }

@@ -9,6 +9,7 @@ namespace MyFault
     {
         // Sizes compared to the ring's radius.
         const float Offset = 0.14f, DotSize = 0.17f, PlayerSize = 0.184f, CoreSize = 0.132f, SpikeWidth = 0.15f, SpikeLength = 0.26f;
+        const float GoldRimSize = 0.25f, GoldSize = 0.2f, GoldStarSize = 0.13f;
         const float Radius = 3f;
         const int TrailLength = 9;
 
@@ -17,6 +18,9 @@ namespace MyFault
         [SerializeField] Transform shaker;
         [SerializeField] SpriteRenderer ring;
         [SerializeField] SpriteRenderer dot;
+        [SerializeField] SpriteRenderer goldRim;
+        [SerializeField] SpriteRenderer gold;
+        [SerializeField] SpriteRenderer goldStar;
         [SerializeField] SpriteRenderer playerRim;
         [SerializeField] SpriteRenderer playerCore;
         [SerializeField] TMP_Text number;
@@ -28,6 +32,8 @@ namespace MyFault
         [SerializeField] float shakeTime = 0.32f;
         [SerializeField] float jumpTime = 0.06f;
         [SerializeField] float spikeGrowTime = 0.14f;
+        [SerializeField] float flashTime = 0.28f;
+        [SerializeField, Range(0, 1)] float flashStrength = 0.6f;
 
         struct Bit
         {
@@ -43,7 +49,8 @@ namespace MyFault
         readonly List<Bit> bits = new List<Bit>();
         readonly Stack<SpriteRenderer> freeBits = new Stack<SpriteRenderer>();
 
-        float shake, bump, dotAge, clock, side = 1;
+        float shake, bump, flash, dotAge, goldAge, clock, side = 1;
+        int closeSpike = -1;
         float trailWait;
         int trailCount;
         int shownNumber = -1;
@@ -61,6 +68,8 @@ namespace MyFault
             game.LevelLoaded += OnLevelLoaded;
             game.StateChanged += OnStateChanged;
             game.DotCollected += OnDotCollected;
+            game.GoldTaken += OnGoldTaken;
+            game.CloseCall += OnCloseCall;
         }
 
         void OnDisable()
@@ -68,6 +77,8 @@ namespace MyFault
             game.LevelLoaded -= OnLevelLoaded;
             game.StateChanged -= OnStateChanged;
             game.DotCollected -= OnDotCollected;
+            game.GoldTaken -= OnGoldTaken;
+            game.CloseCall -= OnCloseCall;
         }
 
         void OnLevelLoaded()
@@ -77,8 +88,9 @@ namespace MyFault
             trailCount = 0;
             foreach (SpriteRenderer sprite in trail) sprite.gameObject.SetActive(false);
             side = game.Run.Side;
-            dotAge = 0;
-            shake = bump = 0;
+            dotAge = goldAge = 0;
+            shake = bump = flash = 0;
+            closeSpike = -1;
         }
 
         void OnStateChanged(GameState state)
@@ -99,6 +111,21 @@ namespace MyFault
             Burst(game.Run.LastDot.angle, game.Run.LastDot.side, last ? Palette.WonInk : Palette.Dot, last ? 26 : 10);
         }
 
+        // The spike bursts and is gone.
+        void OnGoldTaken(int index)
+        {
+            Spike spike = game.Run.GetSpike(index);
+            bump = 1;
+            Burst(spike.angle, spike.side, Palette.Gold, 16);
+            Burst(spike.angle, spike.side, Palette.Ink, 8);
+        }
+
+        void OnCloseCall(int index)
+        {
+            closeSpike = index;
+            flash = 1;
+        }
+
         void LateUpdate()
         {
             if (game.Run == null) return;
@@ -114,10 +141,11 @@ namespace MyFault
             dotAge += dt;
             shake = Mathf.Max(0, shake - dt / shakeTime);
             bump = Mathf.Max(0, bump - dt * 4.5f);
+            flash = Mathf.Max(0, flash - dt / flashTime);
 
             Color target = state == GameState.Lost ? Palette.Lost : state == GameState.Won ? Palette.Won : Palette.World(Levels.WorldOf(game.Level.number));
             background = background.a == 0 ? target : Color.Lerp(background, target, 1 - Mathf.Exp(-dt * 22));
-            view.backgroundColor = background;
+            view.backgroundColor = Color.Lerp(background, Palette.Player, flash * flashStrength);
             Color ink = state == GameState.Won ? Palette.WonInk : Palette.Ink;
 
             shaker.localPosition = Random.insideUnitCircle * (shakeSize * shake);
@@ -132,6 +160,7 @@ namespace MyFault
 
             DrawSpikes(run, state, ink, dt);
             DrawDot(run, state);
+            DrawGold(run, state, dt);
             DrawPlayer(run, state, ink, dt);
             DrawBits(dt);
         }
@@ -144,14 +173,20 @@ namespace MyFault
                 Spike spike = run.GetSpike(i);
                 if (i == spikeAge.Count) spikeAge.Add(spike.own ? 0 : 1);
                 SpriteRenderer sprite = spikes[i];
+                sprite.gameObject.SetActive(!spike.gone);
+                if (spike.gone) continue;
                 float grow = Ease.OutBack(spikeAge[i] / spikeGrowTime);
-                sprite.gameObject.SetActive(true);
+                if (i == closeSpike) grow += 0.35f * flash;
+
+                // The spike that the gold dot would take away is already shaking.
+                bool inDanger = i == run.GoldSpike && state == GameState.Playing;
+                float wiggle = inDanger ? 9 * Mathf.Sin(clock * 38) : 0;
                 sprite.transform.localPosition = Place(spike.angle, 1);
-                sprite.transform.localRotation = Quaternion.Euler(0, 0, -(float)spike.angle * Mathf.Rad2Deg + (spike.side > 0 ? 0 : 180));
+                sprite.transform.localRotation = Quaternion.Euler(0, 0, -(float)spike.angle * Mathf.Rad2Deg + (spike.side > 0 ? 0 : 180) + wiggle);
                 sprite.transform.localScale = new Vector3(SpikeWidth * Radius, SpikeLength * Radius * Mathf.Max(0.05f, grow), 1);
 
                 float alpha = 1;
-                if (game.Level.fade && spike.own && state == GameState.Playing) alpha = Mathf.Max(0.07f, 1 - Mathf.Max(0, spikeAge[i] - 0.5f) * 1.1f);
+                if (game.Level.fade && spike.own && !inDanger && state == GameState.Playing) alpha = Mathf.Max(0.07f, 1 - Mathf.Max(0, spikeAge[i] - 0.5f) * 1.1f);
                 bool hit = state == GameState.Lost && i == run.HitSpike;
                 sprite.color = Palette.Fade(hit ? Palette.Player : ink, alpha);
                 sprite.sortingOrder = hit ? 3 : 1;
@@ -165,9 +200,27 @@ namespace MyFault
             dot.gameObject.SetActive(visible);
             if (!visible) return;
             float size = DotSize * Radius * Ease.OutBack(dotAge / 0.2f) * (1 + 0.06f * Mathf.Sin(clock * 7));
-            dot.transform.localPosition = Place(run.Dot.angle, 1 + run.Dot.side * Offset);
+            double ahead = state == GameState.Playing ? run.Dot.direction * game.Level.move * game.Leftover : 0;
+            dot.transform.localPosition = Place(run.Dot.angle + ahead, 1 + run.Dot.side * Offset);
             dot.transform.localScale = new Vector3(size, size, 1);
             dot.color = Palette.Dot;
+        }
+
+        // A coin that starts to blink when its time is nearly over.
+        void DrawGold(Run run, GameState state, float dt)
+        {
+            bool there = run.GoldSpike >= 0 && state == GameState.Playing;
+            goldAge = there ? goldAge + dt : 0;
+            bool visible = there && (run.GoldLeft > 0.3 || Mathf.Sin(clock * 45) > -0.3f);
+            goldRim.gameObject.SetActive(visible);
+            gold.gameObject.SetActive(visible);
+            goldStar.gameObject.SetActive(visible);
+            if (!visible) return;
+            Vector3 size = Vector3.one * (Radius * Ease.OutBack(goldAge / 0.2f) * (1 + 0.09f * Mathf.Sin(clock * 11)));
+            goldRim.transform.localPosition = gold.transform.localPosition = goldStar.transform.localPosition = Place(run.Gold.angle, 1 + run.Gold.side * Offset);
+            goldRim.transform.localScale = size * GoldRimSize;
+            gold.transform.localScale = size * GoldSize;
+            goldStar.transform.localScale = size * GoldStarSize;
         }
 
         void DrawPlayer(Run run, GameState state, Color ink, float dt)

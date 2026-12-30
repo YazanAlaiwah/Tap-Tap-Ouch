@@ -20,7 +20,10 @@ namespace MyFault
         [SerializeField] Button skipButton;
         [SerializeField] TMP_Text skipLabel;
 
-        float messageAge;
+        // How long a short word like "Close!" stays while the player goes on.
+        const float WordTime = 0.7f;
+
+        float messageAge, wordLeft;
 
         void Awake()
         {
@@ -32,18 +35,34 @@ namespace MyFault
         {
             game.StateChanged += OnStateChanged;
             game.Tapped += ShowTaps;
+            game.GoldTaken += OnGoldTaken;
+            game.CloseCall += OnCloseCall;
         }
 
         void OnDisable()
         {
             game.StateChanged -= OnStateChanged;
             game.Tapped -= ShowTaps;
+            game.GoldTaken -= OnGoldTaken;
+            game.CloseCall -= OnCloseCall;
         }
 
         void Update()
         {
             messageAge += Time.unscaledDeltaTime;
             big.transform.localScale = Vector3.one * Mathf.LerpUnclamped(0.8f, 1, Ease.OutBack(messageAge / 0.22f));
+            if (wordLeft <= 0) return;
+            wordLeft -= Time.deltaTime;
+            if (wordLeft <= 0) Say("", game.Level.tip);
+        }
+
+        void OnGoldTaken(int spike) => SayWord("One spike less!");
+        void OnCloseCall(int spike) => SayWord("Close!");
+
+        void SayWord(string word)
+        {
+            Say(word, game.Level.tip);
+            wordLeft = WordTime;
         }
 
         void OnStateChanged(GameState state)
@@ -97,6 +116,7 @@ namespace MyFault
             big.text = bigText;
             small.text = smallText;
             messageAge = 0;
+            wordLeft = 0;
         }
     }
 }
