@@ -13,7 +13,6 @@ namespace MyFault
         [Serializable]
         class Data
         {
-            public int current = 1;
             public int unlocked = 1;
 
             /// <summary>Fewest taps for each level, plus one. 0 means not beaten yet.</summary>
@@ -31,28 +30,14 @@ namespace MyFault
                 data.best ??= Array.Empty<int>();
                 if (data.best.Length < Levels.Count) Array.Resize(ref data.best, Levels.Count);
                 data.unlocked = Mathf.Clamp(data.unlocked, 1, Levels.Count);
-                data.current = Mathf.Clamp(data.current, 1, Levels.Count);
                 return data;
             }
         }
 
-        public static int Current => Saved.current;
-        public static int Unlocked => Saved.unlocked;
+        /// <summary>The furthest level the player has reached. The play button goes here.</summary>
+        public static int Latest => Saved.unlocked;
 
-        /// <summary>For testing: every level can be chosen.</summary>
-        public static bool AllOpen { get; set; }
-
-        public static bool IsOpen(int level) => AllOpen || level <= Saved.unlocked;
-
-        public static bool IsBeaten(int level) => Saved.best[level - 1] > 0;
-        public static bool HasStar(int level) => IsBeaten(level) && Saved.best[level - 1] - 1 <= Levels.Get(level).goal;
-
-        public static void SetCurrent(int level)
-        {
-            if (Saved.current == level) return;
-            Saved.current = level;
-            Save();
-        }
+        public static bool HasStar(int level) => Saved.best[level - 1] > 0 && Saved.best[level - 1] - 1 <= Levels.Get(level).goal;
 
         public static void Beat(int level, int taps)
         {

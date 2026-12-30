@@ -1,0 +1,14 @@
+All sounds are made by Kenney (www.kenney.nl) and are free to use, also in paid games.
+Licence: Creative Commons Zero (CC0), http://creativecommons.org/publicdomain/zero/1.0/
+Naming Kenney is not required, but the settings screen does it.
+
+Interface Sounds, https://opengameart.org/content/interface-sounds
+  Tap.ogg     drop_002.ogg
+  Dot.ogg     pluck_002.ogg
+  Hit.ogg     bong_001.ogg
+  Button.ogg  select_002.ogg
+
+Short music jingles, https://opengameart.org/content/85-short-music-jingles
+  Win.ogg     jingles_PIZZA04.ogg
+  Lose.ogg    jingles_PIZZA05.ogg
+  Star.ogg    jingles_PIZZA02.ogg

@@ -8,14 +8,15 @@ namespace MyFault
     public sealed class Hud : MonoBehaviour
     {
         [SerializeField] Game game;
-        [SerializeField] LevelPicker picker;
+        [SerializeField] Home home;
+        [SerializeField] Sounds sounds;
         [SerializeField] TMP_Text levelName;
         [SerializeField] TMP_Text taps;
         [SerializeField] Image star;
         [SerializeField] TMP_Text big;
         [SerializeField] TMP_Text small;
-        [SerializeField] Button levelsButton;
-        [SerializeField] TMP_Text levelsLabel;
+        [SerializeField] Button homeButton;
+        [SerializeField] TMP_Text homeLabel;
         [SerializeField] Button skipButton;
         [SerializeField] TMP_Text skipLabel;
 
@@ -23,8 +24,8 @@ namespace MyFault
 
         void Awake()
         {
-            levelsButton.onClick.AddListener(picker.Open);
-            skipButton.onClick.AddListener(game.Skip);
+            homeButton.onClick.AddListener(home.Open);
+            skipButton.onClick.AddListener(Skip);
         }
 
         void OnEnable()
@@ -54,7 +55,7 @@ namespace MyFault
             switch (state)
             {
                 case GameState.Ready:
-                    Say("Tap to play", level.tip);
+                    Say("Tap to start", level.tip);
                     break;
                 case GameState.Playing:
                     Say("", level.tip);
@@ -69,11 +70,17 @@ namespace MyFault
 
             Color ink = state == GameState.Won ? Palette.WonInk : Palette.Ink;
             levelName.color = big.color = small.color = taps.color = ink;
-            levelsButton.image.color = skipButton.image.color = ink;
+            homeButton.image.color = skipButton.image.color = ink;
             Color onInk = state == GameState.Won ? Palette.Won : state == GameState.Lost ? Palette.Lost : Palette.World(Levels.WorldOf(level.number));
-            levelsLabel.color = skipLabel.color = onInk;
+            homeLabel.color = skipLabel.color = onInk;
             skipButton.gameObject.SetActive(game.CanSkip);
             ShowTaps();
+        }
+
+        void Skip()
+        {
+            sounds.Button();
+            game.Skip();
         }
 
         // The star stays bright for as long as the player can still get it.

@@ -11,7 +11,7 @@ namespace MyFault
         public static readonly Color Lost = Hex(0xF4553A);
         public static readonly Color Won = Hex(0x2B4BFF);
         public static readonly Color WonInk = Hex(0xFFFFFF);
-        public static readonly Color Locked = Hex(0x6B5F45);
+        public static readonly Color Off = Hex(0x94866A);
 
         static readonly Color[] Worlds =
         {

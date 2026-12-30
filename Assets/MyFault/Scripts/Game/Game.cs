@@ -15,9 +15,6 @@ namespace MyFault
         // A stuck player can skip the level after this many losses. Later this is where an ad could go.
         const int LossesToSkip = 8;
 
-        [Tooltip("For testing: open every level. Turn this off before the release.")]
-        [SerializeField] bool openAllLevels;
-
         float stateTime;
         double leftover;
 
@@ -26,7 +23,7 @@ namespace MyFault
         public Level Level { get; private set; }
         public int LossesInARow { get; private set; }
 
-        /// <summary>True while a menu covers the game.</summary>
+        /// <summary>True while the main screen covers the game.</summary>
         public bool Paused { get; set; }
 
         /// <summary>Time passed since the last fixed step, to draw smooth movement between steps.</summary>
@@ -43,13 +40,9 @@ namespace MyFault
 
         void Awake()
         {
-            Progress.AllOpen = openAllLevels;
-
             // Smooth on fast screens without asking old phones for more than they can do.
             Application.targetFrameRate = Mathf.Clamp(Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value), 60, 120);
         }
-
-        void Start() => Load(Progress.Current);
 
         void Update()
         {
@@ -70,7 +63,6 @@ namespace MyFault
             Level = Levels.Get(number);
             Run = new Run(Level);
             leftover = 0;
-            Progress.SetCurrent(number);
             LevelLoaded?.Invoke();
             SetState(GameState.Ready);
         }
