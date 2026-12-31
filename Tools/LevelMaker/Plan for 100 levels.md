@@ -1,25 +1,30 @@
-# Plan for 100 levels (for later)
+# Plan for 100 levels and more (for later)
 
-The game has 50 levels for now, so that friends can try every mode quickly. This is the plan for when it grows to 100 levels, and later to 1000.
+The game has 50 levels for now, so that friends can try every mode quickly:
 
-- One boss every 100 levels: 100, 200, 300 and so on. The boss has 3 waiting spikes and 8 to 10 dots.
-- Levels 1 to 19 stay as they are.
-- Joke levels: 11, 31, 51 ("Remember level 1?"), 71 ("Do nothing. Again.") and 91 ("Do nothing. Last time. Promise.").
+| Levels | What they are |
+|---|---|
+| 1-5 | Easy |
+| 6-10 | Medium, still without modes. 8 is a joke level |
+| 11-40 | Something new every three levels: fast road 11, gold 14, shield dot 16, two dots 17, running dots 20, clouds 23, slow and fast 26, turn around 29, turning screen 32, fading spikes 35, a very long fast road 38. 27 is a joke level |
+| 41-49 | Everything mixed. 49 has a shield dot, right before the boss |
+| 50 | The boss |
 
-| Levels | What is new | Plan |
-|---|---|---|
-| 20 | | TM |
-| 21-30 | Fast road | R R R W W RF L RT W L |
-| 31-40 | Road with gold and running dots | joke RG RM WG WM RGM LG RMF RGT WGM |
-| 41-50 | Two blue dots | P P P PM PF P PR PT P PM |
-| 51-60 | Two dots with slow and fast, and gold | joke PS PG PS PGS PM PG PRG PSF PGS |
-| 61-70 | Clouds | C C C CG CP C CS CG CP CPG |
-| 71-80 | Clouds with running dots and turning | joke CM CT CMG CT CMP CTG CM CMS CMT |
-| 81-90 | A different mix in each level | RP CPG RMF PTG CSG RPG MSF CPM PSF RTG |
-| 91-100 | A different mix in each level, and the boss | joke CTP RPM MGF CPS PTF WGF CMSG WPMG MGS |
+When the game grows to 100 levels, and later to 1000:
 
-R fast road, W two fast roads, L one very long fast road, P two blue dots at once, C clouds, M running dots, G gold, T turning around, S slow and fast, F fading spikes.
+- One boss every 100 levels: 100, 200, 300 and so on. The boss at 50 is only for the version with 50 levels.
+- A joke level about every 20 levels. Ideas: "Remember level 1?", "Do nothing. Again.", "Do nothing. Last time. Promise."
+- A shield dot at least every 9 levels, and one right before a boss.
+- Never more than three levels in a row with the same mix.
+- When the levels change, `Version` in `Program.cs` goes up. Players then start again at level 1, because old stars don't fit the new levels.
 
 Clouds never come together with a fast road or fading spikes: that would be unfair.
 
-Ideas that wait for later: a crawling spike, two doors, a slowly turning screen, only 5 taps, prank levels. Not wanted: a wall, big spikes.
+Ideas that wait for later:
+
+- Prank levels that surprise the player but never cost a run: a shy dot that jumps away, a fake win, a fake spike that falls over, a wrong number.
+- A crawling spike, two doors, only 5 taps, mud that slows the player down, a ring that shrinks.
+- A daily level, and sharing a fail with a friend.
+- An ad for one more shield. `Progress.AddShield` is ready for it, and the place is where the "Use shield" button is.
+
+Not wanted: a wall, big spikes.

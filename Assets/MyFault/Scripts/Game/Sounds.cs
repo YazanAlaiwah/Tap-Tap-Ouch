@@ -44,6 +44,9 @@ namespace MyFault
             game.DotCollected += OnDotCollected;
             game.GoldTaken += OnGoldTaken;
             game.CloseCall += OnCloseCall;
+            game.ShieldTaken += OnShieldTaken;
+            game.ShieldUsed += OnShieldUsed;
+            game.StageChanged += OnStageChanged;
         }
 
         void OnDisable()
@@ -53,6 +56,9 @@ namespace MyFault
             game.DotCollected -= OnDotCollected;
             game.GoldTaken -= OnGoldTaken;
             game.CloseCall -= OnCloseCall;
+            game.ShieldTaken -= OnShieldTaken;
+            game.ShieldUsed -= OnShieldUsed;
+            game.StageChanged -= OnStageChanged;
         }
 
         public void Button() => Play(button, buttonVolume, 1);
@@ -62,11 +68,23 @@ namespace MyFault
 
         void OnGoldTaken(int spike) => Play(gold, goldVolume, 1);
         void OnCloseCall(int spike) => Play(close, closeVolume, 1);
+        void OnShieldTaken(bool isNew) => Play(gold, goldVolume, 1.26f);
+
+        // The spike breaks: a low knock, and the gold sound an octave lower.
+        void OnShieldUsed(int spike)
+        {
+            Play(hit, hitVolume, 1.3f);
+            Play(gold, goldVolume, 0.5f);
+        }
+
+        void OnStageChanged() => Play(star, 0.5f * jingleVolume, 1);
 
         void OnDotCollected(int index)
         {
             // The last dot has the winning sound instead.
             if (game.Run.DotsLeft == 0) return;
+            // Endless mode climbs two octaves again and again.
+            index %= 2 * Scale.Length;
             int semitones = Scale[index % Scale.Length] + 12 * (index / Scale.Length);
             Play(dot, dotVolume, 0.63f * Mathf.Pow(2, semitones / 12f));
         }
@@ -83,7 +101,7 @@ namespace MyFault
                     Play(lose, jingleVolume, 1);
                     break;
                 case GameState.Won:
-                    Play(game.Run.Taps <= game.Level.goal ? star : win, jingleVolume, 1);
+                    Play(game.StarPossible ? star : win, jingleVolume, 1);
                     break;
             }
         }

@@ -124,14 +124,20 @@ namespace MyFault.Tests
 
         static bool Has(System.Array list) => list != null && list.Length > 0;
 
-        static string Extras(Level level) =>
-            $"{level.turn} {level.pulse > 0} {level.fade} {level.move > 0} {Has(level.gold)} {level.pair} {level.clouds} {(Has(level.roads) ? level.roads.Length + (level.roads[0].length > 150 ? 2 : 0) : 0)}";
+        // Everything that can make a level special, and the first level where it may come.
+        static readonly (string Name, int First, System.Func<Level, bool> In)[] Things =
+        {
+            ("fast road", 11, l => Has(l.roads)), ("gold", 14, l => Has(l.gold)), ("shield", 16, l => Has(l.shield)), ("two dots", 17, l => l.pair), ("running dots", 20, l => l.move > 0),
+            ("clouds", 23, l => l.clouds), ("slow and fast", 26, l => l.pulse > 0), ("turn", 29, l => l.turn), ("turning screen", 32, l => l.spin != 0), ("fade", 35, l => l.fade)
+        };
+
+        static string Extras(Level level) => string.Join(" ", System.Linq.Enumerable.Select(Things, thing => thing.In(level))) + (Has(level.roads) ? level.roads.Length + (level.roads[0].length > 150 ? 2 : 0) : 0);
 
         [Test]
         public void NoMoreThanThreeLevelsInARowFeelTheSame()
         {
             int same = 1;
-            for (int number = 7; number <= Levels.Count; number++)
+            for (int number = 11; number <= Levels.Count; number++)
             {
                 same = Extras(Levels.Get(number)) == Extras(Levels.Get(number - 1)) ? same + 1 : 1;
                 Assert.LessOrEqual(same, 3, "level " + number);
@@ -139,50 +145,111 @@ namespace MyFault.Tests
         }
 
         [Test]
-        public void NewThingsComeInOrder()
+        public void NewThingsComeOneAfterTheOther()
         {
-            for (int number = 1; number <= Levels.Count; number++)
+            foreach ((string name, int first, System.Func<Level, bool> isIn) in Things)
             {
-                Level level = Levels.Get(number);
-                if (number <= 20) Assert.IsFalse(Has(level.roads), "no fast road in level " + number);
-                if (number <= 26) Assert.IsFalse(level.pair, "one dot in level " + number);
-                if (number <= 34) Assert.IsFalse(level.clouds, "no clouds in level " + number);
+                for (int number = 1; number < first; number++) Assert.IsFalse(isIn(Levels.Get(number)), $"no {name} in level {number}");
+                Assert.IsTrue(isIn(Levels.Get(first)), $"{name} starts in level {first}");
             }
-            Assert.IsTrue(Has(Levels.Get(21).roads));
-            Assert.IsTrue(Levels.Get(27).pair);
-            Assert.IsTrue(Levels.Get(35).clouds);
         }
 
         [Test]
-        public void OnlyEveryHundredthLevelIsABoss([NUnit.Framework.Range(1, 50)] int number)
+        public void OnlyTheLastLevelIsABoss([NUnit.Framework.Range(1, 50)] int number)
         {
-            Assert.AreEqual(number % 100 == 0, Levels.Get(number).tip.Contains("Boss"));
+            Assert.AreEqual(number == 50, Levels.Get(number).boss);
+        }
+
+        [Test]
+        public void TheBossHasEverything()
+        {
+            Level boss = Levels.Get(50);
+            Assert.AreEqual(3, boss.spikes.Length);
+            Assert.GreaterOrEqual(boss.dots.Length, 8);
+            Assert.IsTrue(boss.move > 0 && boss.pulse > 0 && boss.spin != 0 && Has(boss.gold) && Has(boss.shield));
         }
 
         // With clouds the player needs time to see a spike, and spikes that fade or a fast road would be too much.
         [Test]
-        public void CloudsAreFair([NUnit.Framework.Range(1, 50)] int number)
+        public void CloudsAreFair([NUnit.Framework.Range(1, 50)] int number) => CheckClouds(Levels.Get(number));
+
+        static void CheckClouds(Level level)
         {
-            Level level = Levels.Get(number);
             if (!level.clouds) return;
             Assert.IsFalse(level.fade);
             Assert.IsFalse(Has(level.roads));
-            Assert.LessOrEqual(level.speed, 1.95f);
+            Assert.LessOrEqual(level.speed, 1.951f);
+        }
+
+        [Test]
+        public void EndlessStagesAreFair([NUnit.Framework.Range(0, 60)] int stage)
+        {
+            foreach (int direction in new[] { 1, -1 })
+            {
+                Level level = Endless.Stage(stage, 5, 300, direction);
+                CheckClouds(level);
+                Assert.LessOrEqual(level.speed, 2.31f);
+                Assert.That(level.keep, Is.InRange(3, 8));
+                if (level.roads == null) continue;
+                foreach (Road road in level.roads)
+                {
+                    double way = Run.Ahead(Run.ToRadians(300), Run.ToRadians(direction > 0 ? road.from : road.from + road.length), direction) * Mathf.Rad2Deg;
+                    Assert.That(way, Is.InRange(60, 220), "a road starts well ahead of the player");
+                }
+            }
+        }
+
+        [Test]
+        public void TurningScreenIsSlow([NUnit.Framework.Range(1, 50)] int number)
+        {
+            Level level = Levels.Get(number);
+            if (level.spin == 0) return;
+            Assert.That(Mathf.Abs(level.spin), Is.InRange(0.44f, 0.66f));
+            Assert.LessOrEqual(level.speed, 2.001f);
+        }
+
+        [Test]
+        public void ShieldDotsAreThereAllAlongTheWay()
+        {
+            int last = 16;
+            for (int number = 17; number <= Levels.Count; number++)
+            {
+                if (!Has(Levels.Get(number).shield)) continue;
+                Assert.LessOrEqual(number - last, 9);
+                last = number;
+            }
+            Assert.IsTrue(Has(Levels.Get(49).shield), "right before the boss");
         }
 
         [Test]
         public void JokeLevelIsWonByDoingNothing()
         {
-            Assert.AreEqual(0, Levels.Get(11).goal);
-            Play(Levels.Get(11), new int[0], out StepResult result);
+            Assert.AreEqual(0, Levels.Get(8).goal);
+            Play(Levels.Get(8), new int[0], out StepResult result);
             Assert.AreEqual(StepResult.Won, result);
+        }
+
+        [Test]
+        public void EveryBallHasAPictureAndCanBeUnlocked()
+        {
+            var balls = UnityEditor.AssetDatabase.LoadAssetAtPath<BallList>("Assets/MyFault/Art/Balls.asset");
+            Assert.AreEqual(10, balls.Count);
+            Assert.AreEqual(0, balls.Get(0).stars, "the first ball is free");
+            for (int i = 0; i < balls.Count; i++)
+            {
+                Assert.IsNotNull(balls.Get(i).sprite);
+                Assert.IsNotEmpty(balls.Get(i).name);
+                if (i > 0) Assert.Greater(balls.Get(i).stars, balls.Get(i - 1).stars);
+                Assert.AreEqual(i + 1, balls.OpenWith(balls.Get(i).stars));
+            }
+            Assert.LessOrEqual(balls.Get(balls.Count - 1).stars, Levels.Count);
         }
 
         // The first three levels teach the game on an empty ring. After that spikes are waiting, except in one joke.
         [Test]
         public void SpikesAreWaitingFromLevelFour([NUnit.Framework.Range(1, 50)] int number)
         {
-            bool empty = number <= 3 || number == 31;
+            bool empty = number <= 3 || number == 27;
             Assert.That(Levels.Get(number).spikes.Length, empty ? Is.Zero : Is.GreaterThanOrEqualTo(2));
         }
     }

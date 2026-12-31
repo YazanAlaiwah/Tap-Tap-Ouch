@@ -264,6 +264,183 @@ namespace MyFault.Tests
         }
 
         [Test]
+        public void TurningScreenChangesNoRules()
+        {
+            Level level = Simple(new Spot(90, 1), new Spot(200, -1), new Spot(300, 1));
+            var still = new Run(level);
+            var turning = new Run(new Level { number = 1, speed = level.speed, spikes = level.spikes, dots = level.dots, spin = 0.5f });
+            for (int i = 0; i < 5 * Run.StepsPerSecond; i++)
+            {
+                if (i % 70 == 69) { still.Tap(); turning.Tap(); }
+                StepResult result = still.Step();
+                Assert.AreEqual(result, turning.Step());
+                Assert.AreEqual(still.Angle, turning.Angle);
+                if (result == StepResult.Won || result == StepResult.Lost) break;
+            }
+        }
+
+        // The player runs into the spike at 90 degrees.
+        static Run RunIntoASpike(params Spot[] moreSpikes)
+        {
+            Level level = Simple(new Spot(300, 1));
+            level.spikes = new Spot[moreSpikes.Length + 1];
+            level.spikes[0] = new Spot(90, 1);
+            moreSpikes.CopyTo(level.spikes, 1);
+            var run = new Run(level);
+            Assert.AreEqual(StepResult.Lost, RunFor(run, 3));
+            Assert.AreEqual(0, run.HitSpike);
+            return run;
+        }
+
+        [Test]
+        public void ShieldBreaksTheSpikeAndTheRunGoesOn()
+        {
+            Run run = RunIntoASpike();
+            double angle = run.Angle;
+            run.UseShield();
+            Assert.AreEqual(-1, run.HitSpike);
+            Assert.IsTrue(run.GetSpike(0).gone);
+            Assert.AreEqual(angle, run.Angle, "from the same place");
+            Assert.AreEqual(1, run.SafeLeft);
+            Assert.AreEqual(StepResult.Won, RunFor(run, 5));
+        }
+
+        [Test]
+        public void ShieldKeepsThePlayerSafeOnlyForAMoment()
+        {
+            // The next spike comes right after the first one, the third one is far away.
+            Run run = RunIntoASpike(new Spot(110, 1), new Spot(220, 1));
+            run.UseShield();
+            Assert.AreEqual(StepResult.Lost, RunFor(run, 5));
+            Assert.AreEqual(2, run.HitSpike);
+            Assert.AreEqual(0, run.SafeLeft);
+        }
+
+        [Test]
+        public void BeingSafeNeverEndsInsideASpike()
+        {
+            // 0.7 seconds at this speed end right in the middle of the second spike.
+            Run run = RunIntoASpike(new Spot(163, 1), new Spot(250, 1));
+            run.UseShield();
+            Assert.AreEqual(StepResult.Lost, RunFor(run, 5));
+            Assert.AreEqual(2, run.HitSpike);
+        }
+
+        static Level WithShield()
+        {
+            Level level = Simple(new Spot(90, 1), new Spot(330, 1));
+            level.shield = new[] { 1 };
+            return level;
+        }
+
+        [Test]
+        public void ShieldDotShowsUpOnTheOtherSideAndCanBeTaken()
+        {
+            var run = new Run(WithShield());
+            Assert.AreEqual(0, run.ShieldLeft);
+            Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
+            Assert.Greater(run.ShieldLeft, 0.99);
+            Assert.AreEqual(-run.Side, run.Shield.side);
+            Assert.GreaterOrEqual(run.Room(run.Shield.angle, run.Shield.side), 35 * System.Math.PI / 180);
+            RunFor(run, 0.15);
+            run.Tap();
+            Assert.AreEqual(StepResult.Shield, RunFor(run, 5));
+            Assert.AreEqual(1, run.ShieldsTaken);
+            Assert.AreEqual(0, run.ShieldLeft);
+        }
+
+        [Test]
+        public void ShieldDotDoesNotWaitForever()
+        {
+            Level level = WithShield();
+            level.dots[1] = new Spot(330, -1);
+            var run = new Run(level);
+            Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
+            // Stay on the other side than the shield dot.
+            if (run.Shield.side == run.Side) run.Tap();
+            Assert.AreEqual(StepResult.None, RunFor(run, 2.9));
+            Assert.LessOrEqual(run.ShieldLeft, 0);
+            Assert.AreEqual(0, run.ShieldsTaken);
+        }
+
+        // A careful player for endless mode: jumps for the next dot and away from spikes.
+        static void PlayEndless(Run run, int seed, System.Action<Run, StepResult> look)
+        {
+            var random = new System.Random(seed);
+            int wait = 0;
+            for (int i = 0; i < 400 * Run.StepsPerSecond; i++)
+            {
+                bool danger = false;
+                for (int s = 0; s < run.SpikeCount; s++)
+                {
+                    Spike spike = run.GetSpike(s);
+                    danger |= spike.side == run.Side && spike.armed && !spike.gone && Run.Ahead(run.Angle, spike.angle, run.Direction) < 0.3;
+                }
+                bool dotIsNext = run.NextDot.side != run.Side && Run.Ahead(run.Angle, run.NextDot.angle, run.Direction) < 0.5;
+                if (--wait < 0 && (danger || dotIsNext || random.NextDouble() < 0.002))
+                {
+                    run.Tap();
+                    wait = 20;
+                    look(run, StepResult.None);
+                }
+                StepResult result = run.Step();
+                look(run, result);
+                // Break every spike that is in the way, like a player with endless shields.
+                if (result == StepResult.Lost) run.UseShield();
+                if (run.DotsCollected >= 200) return;
+            }
+            Assert.Fail("endless mode got stuck after " + run.DotsCollected + " dots");
+        }
+
+        [Test]
+        public void EndlessModeGoesOnAndKeepsOnlyTheNewestSpikes([Values(1, 2, 3)] int seed)
+        {
+            var run = new Run(Endless.Stage(0, seed));
+            int dots = 0;
+            PlayEndless(run, seed, (r, result) =>
+            {
+                Assert.AreNotEqual(StepResult.Won, result);
+                int own = 0, oldest = int.MaxValue;
+                for (int i = 0; i < r.SpikeCount; i++)
+                {
+                    if (r.GetSpike(i).gone) continue;
+                    own++;
+                    oldest = System.Math.Min(oldest, r.GetSpike(i).tap);
+                }
+                Assert.LessOrEqual(own, r.Level.keep);
+                if (r.DroppedSpike >= 0) Assert.Greater(oldest, r.GetSpike(r.DroppedSpike).tap, "the oldest one went away");
+                if (result != StepResult.Dot) return;
+                Assert.AreEqual(++dots, r.DotsCollected);
+                Assert.AreEqual(Endless.Stage(dots / Endless.StageDots, seed).tip, r.Level.tip);
+                Assert.AreEqual(Endless.Stage(dots / Endless.StageDots, seed).speed, r.Level.speed, "stage");
+
+                int there = 0;
+                for (int slot = 0; slot < r.DotSlots; slot++)
+                {
+                    Dot dot = r.GetDot(slot);
+                    if (!dot.there) continue;
+                    there++;
+                    if (dot.number < r.DotsCollected - 1 || slot != r.LastSlot) continue;
+                    Assert.Greater(r.Room(dot.angle, dot.side), 25 * System.Math.PI / 180, "a new dot is not close to a spike");
+                    Assert.Greater(Run.Distance(r.Angle, dot.angle), 44 * System.Math.PI / 180);
+                }
+                Assert.GreaterOrEqual(there, r.Level.pair ? 2 : 1);
+            });
+            Assert.AreEqual(200, run.DotsCollected);
+            Assert.Greater(run.Taps, 96, "more taps than there is room for spikes");
+        }
+
+        [Test]
+        public void EndlessModeIsTheSameWithTheSameSeed()
+        {
+            var angles = new System.Collections.Generic.List<double>();
+            PlayEndless(new Run(Endless.Stage(0, 9)), 4, (r, result) => angles.Add(r.Angle));
+            int i = 0;
+            PlayEndless(new Run(Endless.Stage(0, 9)), 4, (r, result) => Assert.AreEqual(angles[i++], r.Angle));
+            Assert.AreNotEqual(new Run(Endless.Stage(0, 9)).NextDot.angle, new Run(Endless.Stage(0, 10)).NextDot.angle);
+        }
+
+        [Test]
         public void ResetGivesACleanRun()
         {
             Level level = Simple(new Spot(90, 1), new Spot(200, 1));

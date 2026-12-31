@@ -60,8 +60,17 @@ namespace MyFault
         /// <summary>Clouds hide the ring, except around the player. This changes how the level looks, not its rules.</summary>
         public bool clouds;
 
+        /// <summary>The whole ring turns on the screen, in radians per second: more than 0 is clockwise. This changes how the level looks, not its rules.</summary>
+        public float spin;
+
         /// <summary>A gold dot shows up after these blue dots: 2 means after the second one. Null or empty for none.</summary>
         public int[] gold;
+
+        /// <summary>A shield dot shows up after these blue dots. Null or empty for none.</summary>
+        public int[] shield;
+
+        /// <summary>A long and hard level that the game makes a bit of a show of.</summary>
+        public bool boss;
 
         /// <summary>Win with this many taps or fewer to get the star.</summary>
         public int goal;
@@ -74,11 +83,23 @@ namespace MyFault
 
         /// <summary>The planned places of the blue dots, in the order they appear. A dot moves away from its place if a spike is too close.</summary>
         public Spot[] dots;
+
+        /// <summary>The blue dots never end, and only the player's newest spikes stay. Made by Endless, never by the level maker.</summary>
+        [NonSerialized] public bool endless;
+
+        /// <summary>In endless mode: how many of their own spikes the player keeps. One more, and the oldest goes away.</summary>
+        [NonSerialized] public int keep;
+
+        /// <summary>In endless mode: another seed gives other dots.</summary>
+        [NonSerialized] public int seed;
     }
 
     [Serializable]
     public class LevelList
     {
+        /// <summary>Goes up when the levels are not the same levels any more, so that old stars don't count for them.</summary>
+        public int version;
+
         public Level[] levels;
     }
 }

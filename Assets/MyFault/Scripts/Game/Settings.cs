@@ -5,7 +5,7 @@ namespace MyFault
     /// <summary>What the player chose on the settings screen. Saved on the phone.</summary>
     public static class Settings
     {
-        const string SoundKey = "sound", VibrationKey = "vibration";
+        const string SoundKey = "sound", MusicKey = "music", VibrationKey = "vibration";
 
         public static bool Sound
         {
@@ -15,6 +15,16 @@ namespace MyFault
                 PlayerPrefs.SetInt(SoundKey, value ? 1 : 0);
                 PlayerPrefs.Save();
                 Apply();
+            }
+        }
+
+        public static bool Music
+        {
+            get => PlayerPrefs.GetInt(MusicKey, 1) != 0;
+            set
+            {
+                PlayerPrefs.SetInt(MusicKey, value ? 1 : 0);
+                PlayerPrefs.Save();
             }
         }
 

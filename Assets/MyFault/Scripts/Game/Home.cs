@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace MyFault
 {
-    /// <summary>The main screen with the play button, and the settings behind it.</summary>
+    /// <summary>The main screen with the play button, endless mode, the balls and the settings.</summary>
     public sealed class Home : MonoBehaviour
     {
         // The little player that runs round the play button: seconds per round, and between two jumps.
@@ -18,11 +18,24 @@ namespace MyFault
         [SerializeField] Image panel;
         [SerializeField] RectTransform ring;
         [SerializeField] RectTransform runner;
+        [SerializeField] Image runnerBall;
         [SerializeField] Button play;
         [SerializeField] TMP_Text playLabel;
         [SerializeField] TMP_Text level;
+        [SerializeField] Button endless;
+        [SerializeField] TMP_Text endlessLabel;
         [SerializeField] Button settings;
         [SerializeField] TMP_Text settingsLabel;
+
+        [Header("Balls")]
+        [SerializeField] BallList ballList;
+        [SerializeField] BallsScreen ballsScreen;
+        [SerializeField] Button balls;
+        [SerializeField] TMP_Text ballsLabel;
+        [SerializeField] Button ballsBack;
+
+        [Tooltip("Shown when there is a new ball that the player hasn't seen yet.")]
+        [SerializeField] GameObject newBall;
 
         [Header("Settings")]
         [SerializeField] GameObject settingsPanel;
@@ -30,6 +43,9 @@ namespace MyFault
         [SerializeField] TMP_Text soundName;
         [SerializeField] Button sound;
         [SerializeField] TMP_Text soundLabel;
+        [SerializeField] TMP_Text musicName;
+        [SerializeField] Button music;
+        [SerializeField] TMP_Text musicLabel;
         [SerializeField] TMP_Text vibrationName;
         [SerializeField] Button vibration;
         [SerializeField] TMP_Text vibrationLabel;
@@ -40,9 +56,13 @@ namespace MyFault
         void Awake()
         {
             play.onClick.AddListener(Play);
+            endless.onClick.AddListener(PlayEndless);
+            balls.onClick.AddListener(() => ShowBalls(true));
+            ballsBack.onClick.AddListener(() => ShowBalls(false));
             settings.onClick.AddListener(() => ShowSettings(true));
             back.onClick.AddListener(() => ShowSettings(false));
             sound.onClick.AddListener(SwitchSound);
+            music.onClick.AddListener(SwitchMusic);
             vibration.onClick.AddListener(SwitchVibration);
         }
 
@@ -78,15 +98,25 @@ namespace MyFault
             game.Paused = true;
             panel.gameObject.SetActive(true);
             settingsPanel.SetActive(false);
+            ballsScreen.gameObject.SetActive(false);
         }
 
         void LoadLatest()
         {
             game.Load(Progress.Latest);
-            Color color = Palette.World(Levels.WorldOf(Progress.Latest));
-            panel.color = playLabel.color = settingsLabel.color = color;
-            settingsTitle.color = soundName.color = vibrationName.color = back.image.color = color;
-            level.text = "LEVEL " + Progress.Latest;
+            Color color = World;
+            panel.color = playLabel.color = endlessLabel.color = ballsLabel.color = settingsLabel.color = color;
+            settingsTitle.color = soundName.color = musicName.color = vibrationName.color = back.image.color = ballsBack.image.color = color;
+            level.text = (Levels.Get(Progress.Latest).boss ? "BOSS LEVEL " : "LEVEL ") + Progress.Latest;
+            ShowBall();
+        }
+
+        static Color World => Palette.World(Levels.WorldOf(Progress.Latest));
+
+        void ShowBall()
+        {
+            runnerBall.sprite = ballList.Chosen.sprite;
+            newBall.SetActive(ballList.OpenWith(Progress.Stars) > Progress.BallsSeen);
         }
 
         void Play()
@@ -94,6 +124,22 @@ namespace MyFault
             sounds.Button();
             panel.gameObject.SetActive(false);
             game.Paused = false;
+        }
+
+        void PlayEndless()
+        {
+            game.LoadEndless();
+            Play();
+        }
+
+        void ShowBalls(bool show)
+        {
+            sounds.Button();
+            if (show) ballsScreen.Open(World);
+            else ballsScreen.gameObject.SetActive(false);
+            ShowBall();
+            // The ring behind this screen already shows the chosen ball.
+            if (!show) game.Load(Progress.Latest);
         }
 
         void ShowSettings(bool show)
@@ -110,6 +156,13 @@ namespace MyFault
             ShowSwitches();
         }
 
+        void SwitchMusic()
+        {
+            Settings.Music = !Settings.Music;
+            sounds.Button();
+            ShowSwitches();
+        }
+
         void SwitchVibration()
         {
             Settings.Vibration = !Settings.Vibration;
@@ -120,6 +173,7 @@ namespace MyFault
         void ShowSwitches()
         {
             Show(sound, soundLabel, Settings.Sound);
+            Show(music, musicLabel, Settings.Music);
             Show(vibration, vibrationLabel, Settings.Vibration);
         }
 
@@ -132,6 +186,7 @@ namespace MyFault
         void GoBack()
         {
             if (settingsPanel.activeSelf) ShowSettings(false);
+            else if (ballsScreen.gameObject.activeSelf) ShowBalls(false);
             else if (!panel.gameObject.activeSelf) Open();
             else Application.Quit();
         }
@@ -144,6 +199,7 @@ namespace MyFault
             side = Mathf.MoveTowards(side, wanted, dt * 2 / JumpTime);
             float distance = ring.rect.width / 2 * (0.98f + side * 0.14f);
             runner.anchoredPosition = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * distance;
+            runnerBall.rectTransform.localRotation = Quaternion.Euler(0, 0, -300 * clock);
         }
     }
 }

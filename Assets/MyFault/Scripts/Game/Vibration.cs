@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace MyFault
 {
-    /// <summary>A small click in the hand on every tap and a stronger buzz on a spike. Only Android phones do this.</summary>
+    /// <summary>A small click in the hand on every tap, a stronger buzz on a spike and a little drum roll after winning. Only Android phones do this.</summary>
     public sealed class Vibration : MonoBehaviour
     {
         [SerializeField] Game game;
@@ -27,12 +27,17 @@ namespace MyFault
         {
             if (state == GameState.Playing) Tap();
             else if (state == GameState.Lost) Hit();
+            else if (state == GameState.Won) Win();
         }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
         const int StrongestAmplitude = 255, DefaultAmplitude = -1, ClickEffect = 0, Android10 = 29;
 
-        AndroidJavaObject vibrator, tap, hit;
+        // Off, on, off, on ... in milliseconds, and how strong each part is. It ends with the longest one.
+        static readonly long[] WinTimes = { 0, 25, 60, 25, 60, 70 };
+        static readonly int[] WinStrengths = { 0, 110, 0, 170, 0, 255 };
+
+        AndroidJavaObject vibrator, tap, hit, win;
 
         // The effects are made once, so a tap only has to start one.
         void Awake()
@@ -50,6 +55,7 @@ namespace MyFault
                     ? effect.CallStatic<AndroidJavaObject>("createPredefined", ClickEffect)
                     : effect.CallStatic<AndroidJavaObject>("createOneShot", (long)tapMilliseconds, DefaultAmplitude);
                 hit = effect.CallStatic<AndroidJavaObject>("createOneShot", (long)hitMilliseconds, StrongestAmplitude);
+                win = effect.CallStatic<AndroidJavaObject>("createWaveform", WinTimes, WinStrengths, -1);
                 vibrator = found;
             }
             catch (AndroidJavaException problem)
@@ -61,6 +67,7 @@ namespace MyFault
 
         void Tap() => Play(tap);
         void Hit() => Play(hit);
+        void Win() => Play(win);
 
         void Play(AndroidJavaObject effect)
         {
@@ -72,6 +79,7 @@ namespace MyFault
             vibrator?.Dispose();
             tap?.Dispose();
             hit?.Dispose();
+            win?.Dispose();
         }
 
         // Never called. Unity sees it and asks Android for the permission to vibrate.
@@ -80,6 +88,7 @@ namespace MyFault
 #else
         void Tap() { }
         void Hit() { }
+        void Win() { }
 #endif
     }
 }

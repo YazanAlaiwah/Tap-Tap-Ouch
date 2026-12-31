@@ -9,16 +9,20 @@ namespace MyFault
     {
         public const int PerWorld = 10;
 
-        static Level[] all;
+        /// <summary>A boss level doesn't look like the other levels around it.</summary>
+        public const int BossWorld = 0;
 
-        static Level[] All => all ??= JsonUtility.FromJson<LevelList>(Resources.Load<TextAsset>("levels").text).levels;
+        static LevelList list;
 
-        public static int Count => All.Length;
+        static LevelList List => list ??= JsonUtility.FromJson<LevelList>(Resources.Load<TextAsset>("levels").text);
+
+        public static int Version => List.version;
+        public static int Count => List.levels.Length;
         public static int WorldCount => (Count + PerWorld - 1) / PerWorld;
 
         /// <summary>Levels are numbered from 1.</summary>
-        public static Level Get(int number) => All[number - 1];
+        public static Level Get(int number) => List.levels[number - 1];
 
-        public static int WorldOf(int number) => (number - 1) / PerWorld + 1;
+        public static int WorldOf(int number) => Get(number).boss ? BossWorld : (number - 1) / PerWorld + 1;
     }
 }

@@ -9,51 +9,60 @@ using System.Threading.Tasks;
 namespace MyFault.Tools
 {
     /// <summary>
-    /// Makes the first 50 levels: 5 worlds of 10. For each place it invents many levels,
+    /// Makes the 50 levels: 5 worlds of 10. For each place it invents many levels,
     /// lets the robot play them, and keeps the one closest to the difficulty wanted there.
     /// Run from the project folder:  dotnet run -c Release --project Tools/LevelMaker
     /// With a folder and two numbers, for example ". 21 40", it only tries levels 21 to 40 and saves nothing.
+    /// With a folder and "endless" it lets the robot play endless mode and tells how far it gets.
     /// </summary>
     static class Program
     {
         const int WorldSize = 10;
         const int Worlds = 5;
-        const int BossEvery = 100;
         const int Ideas = 60;
+
+        // Goes up when the levels change so much that old stars mean nothing any more. The game then starts again at level 1.
+        const int Version = 2;
         const int MaxPush = 4;
         const double MaxSpeed = 2.5;
 
-        // From level 20 on: the fast road and the fast part of slow and fast come on top of this,
-        // and with clouds the player needs time to see what is coming.
-        const double MaxSpeedWithRoads = 2.1, MaxSpeedSlowFast = 2.15, MaxSpeedWithClouds = 1.95;
+        // From level 11 on nothing may crawl.
+        const double MinSpeed = 1.68;
+        const int EasyLevels = 5, MediumLevels = 10;
+
+        // The fast road and the fast part of slow and fast come on top of this,
+        // and with clouds or a turning screen the player needs time to see what is coming.
+        const double MaxSpeedWithRoads = 2.1, MaxSpeedSlowFast = 2.15, MaxSpeedWithClouds = 1.95, MaxSpeedTurningScreen = 2.0;
         const double TapErrorMs = 45;
         const double MinSeconds = 4.5, MaxSeconds = 19;
 
-        // Chance of winning wanted at each level. 10, 20, 30 ... are tricky, 11 and 31 are a break.
-        // The first three levels of the game are made by hand and easy. A level that shows something new is a little gentler.
+        // Chance of winning wanted at each level. 1 to 5 are easy, 6 to 10 are medium.
+        // From 11 on something new comes every three levels, and the first level that shows it is gentler.
         static readonly double[] Wanted =
         {
-            1.0, 1.0, 1.0, .88, .82, .86, .76, .82, .70, .54,
-            1.0, .80, .66, .78, .60, .76, .56, .52, .48, .48,
-            .90, .82, .78, .74, .68, .64, .90, .80, .70, .54,
-            1.0, .72, .67, .62, .92, .82, .76, .70, .66, .52,
-            .68, .64, .62, .60, .58, .55, .53, .50, .47, .38
+            1.0, 1.0, 1.0, .95, .91, .87, .83, 1.0, .78, .72,
+            .88, .80, .72, .86, .74, .70, .88, .78, .68, .84,
+            .74, .66, .88, .78, .68, .80, 1.0, .64, .80, .70,
+            .62, .84, .74, .62, .78, .66, .58, .70, .64, .60,
+            .64, .62, .60, .58, .56, .56, .54, .52, .46, .32
         };
 
-        // The robot sees through clouds and people don't, so cloudy levels are made a little easier than that.
-        const double EasierWithClouds = 0.08;
+        // The robot sees through clouds and never gets dizzy. People do, so those levels are made a little easier than that.
+        const double EasierWithClouds = 0.08, EasierTurningScreen = 0.05;
 
-        // What comes together in the levels from 20 on, so that no stretch of the game feels the same for long.
-        // Fast road starts at 21, two dots at 27, clouds at 35, and from 42 on everything is mixed.
-        // The plan for 100 levels is in "Plan for 100 levels.md".
+        // What comes together in each level, so that no stretch of the game feels the same for long.
         // R fast road, W two fast roads, L one very long fast road, P two blue dots at once, C clouds,
-        // M running dots, G gold, T turning around, S slow and fast, F fading spikes. A dash is made by hand.
-        const int PlanStart = 20;
+        // M running dots, G gold, D shield dot, T every dot turns the player around, O the ring turns on the screen,
+        // S slow and fast, F fading spikes, 3 three spikes at the start, B boss. A dot is a plain level, a dash is made by hand.
         static readonly string[] Plan = (
-            "TM " +
-            "R R W RG L RM P P PG PS " +
-            "- PM PR PT C C CG CM CP CS " +
-            "CT RGM PGS CPM RPG MGF CTG WPM CPG WPMG").Split(' ');
+            "- - - . . . 3 - . 3 " +
+            "R R W G RG GD P P PR M " +
+            "MD PM C C CG S - SP T TD " +
+            "TG O O OP F FG FM LD OR CM " +
+            "RMG CPD OSG TP WP COG OTD CPM WPGD 3MGSODB").Split(' ');
+
+        // The levels that show something for the first time. Someone who doesn't know the level yet has a real chance there.
+        static readonly int[] Intros = { 6, 11, 14, 17, 20, 23, 26, 29, 32, 35 };
 
         sealed class Made
         {
@@ -79,6 +88,8 @@ namespace MyFault.Tools
                 Console.Error.WriteLine("Run this from the project folder.");
                 return 1;
             }
+
+            if (args.Length > 1 && args[1] == "endless") return TryEndless();
 
             bool tryOut = args.Length > 1;
             int first = tryOut ? int.Parse(args[1]) : 1, last = tryOut ? int.Parse(args[args.Length - 1]) : Worlds * WorldSize;
@@ -111,9 +122,13 @@ namespace MyFault.Tools
         static Made Invent(int number)
         {
             double wanted = Wanted[number - 1];
-            if (number >= PlanStart && Plan[number - PlanStart].Contains('C')) wanted = Math.Min(.95, wanted + EasierWithClouds);
+            string plan = Plan[number - 1];
+            if (plan.Contains('C')) wanted += EasierWithClouds;
+            if (plan.Contains('O')) wanted += EasierTurningScreen;
+            wanted = Math.Min(.95, wanted);
             // Without a plan a level may not be won more often than this, or it is too easy, and not much less often either.
-            double most = number < PlanStart ? 1 : wanted + 0.05, least = number < PlanStart ? 0 : wanted * 0.1;
+            bool gentle = number <= MediumLevels || Array.IndexOf(Intros, number) >= 0;
+            double most = number <= EasyLevels ? 1 : Math.Min(wanted + 0.05, gentle ? 0.75 : 0.6), least = number <= EasyLevels ? 0.5 : gentle ? 0.3 : wanted * 0.15;
             Made best = null;
             double bestMiss = double.MaxValue;
             int push = 0;
@@ -121,7 +136,7 @@ namespace MyFault.Tools
             {
                 // Still too easy? Then try faster and longer levels. Too hard? Then slower and shorter ones.
                 if (best != null && best.Chance > wanted) push = Math.Min(push + 1, MaxPush);
-                else if (number >= PlanStart && round > 0) push = Math.Max(push - 1, -MaxPush);
+                else if (round > 0) push = Math.Max(push - 1, -MaxPush);
                 var ideas = new Made[Ideas];
                 int start = number * 100000 + round * Ideas;
                 Parallel.For(0, Ideas, k => ideas[k] = Check(Idea(number, push, new Random(start + k)), start + k, least, most));
@@ -142,25 +157,28 @@ namespace MyFault.Tools
         static Level Idea(int number, int push, Random random)
         {
             // The harder the level has to be, the longer and faster are the first ideas for it.
-            int place = number < PlanStart ? number : Math.Max(1, (int)Math.Round((0.95 - Wanted[number - 1]) * 34));
-            int fewest = place <= 5 ? 3 : place <= 10 ? 4 : 5;
-            int most = place <= 5 ? 5 : place <= 10 ? 7 : place <= 15 ? 8 : 10;
+            int place = Math.Max(1, (int)Math.Round((0.95 - Wanted[number - 1]) * 34));
+            int fewest = place <= 3 ? 3 : place <= 7 ? 4 : 5;
+            int most = place <= 3 ? 5 : place <= 7 ? 7 : place <= 11 ? 8 : 10;
             double speed = 1.60 + 0.030 * place;
 
-            // Every level starts with spikes on the ring. The boss has one more, and more dots.
-            bool boss = number % BossEvery == 0;
-            var level = new Level { spikes = StartSpikes(boss ? 3 : 2, random) };
-            if (number < PlanStart) FirstWorld(level, place, random);
-            else FollowPlan(level, Plan[number - PlanStart], random);
+            string plan = Plan[number - 1];
+            var level = new Level { spikes = StartSpikes(plan.Contains('3') ? 3 : 2, random) };
+            FollowPlan(level, plan, random);
             if (level.pair) { fewest++; most = Math.Max(most, fewest + 2); }
-            if (boss) fewest = 8;
+            if (level.boss) fewest = 8;
 
             speed *= 1 + 0.07 * push;
             most = Math.Max(fewest, Math.Min(10, most + push / 2));
-            double top = level.clouds ? MaxSpeedWithClouds : level.roads != null ? MaxSpeedWithRoads : level.pulse > 0 && number >= PlanStart ? MaxSpeedSlowFast : MaxSpeed;
-            level.speed = Round(Math.Min(top, speed + (random.NextDouble() - 0.5) * 0.12));
+            double top = MaxSpeed;
+            if (level.roads != null) top = Math.Min(top, MaxSpeedWithRoads);
+            if (level.pulse > 0) top = Math.Min(top, MaxSpeedSlowFast);
+            if (level.clouds) top = Math.Min(top, MaxSpeedWithClouds);
+            if (level.spin != 0) top = Math.Min(top, MaxSpeedTurningScreen);
+            level.speed = Round(Math.Clamp(speed + (random.NextDouble() - 0.5) * 0.12, number > MediumLevels ? MinSpeed : 0, top));
             level.dots = Dots(random.Next(fewest, most + 1), level, random);
             if (level.gold != null) level.gold = GoldTimes(level.dots.Length, random);
+            if (level.shield != null) level.shield = new[] { random.Next(2, level.dots.Length - 1) };
             return level;
         }
 
@@ -180,6 +198,10 @@ namespace MyFault.Tools
                     case 'T': level.turn = true; break;
                     case 'S': level.pulse = Round((level.clouds ? 0.20 : 0.30) + random.NextDouble() * 0.12); break;
                     case 'F': level.fade = true; break;
+                    case 'D': level.shield = Array.Empty<int>(); break;
+                    case 'O': level.spin = Round((random.Next(2) == 0 ? 1 : -1) * (0.45 + random.NextDouble() * 0.2)); break;
+                    case 'B': level.boss = true; break;
+                    case '3': case '.': break;
                     default: throw new ArgumentException("What is " + thing + "?");
                 }
             }
@@ -199,16 +221,6 @@ namespace MyFault.Tools
             int a = random.Next(55, 86), b = random.Next(55, 86);
             int from = random.Next(FirstRoadDegree, LastRoadDegree - a - b - BetweenRoads + 1);
             return new[] { new Road(from, a), new Road(random.Next(from + a + BetweenRoads, LastRoadDegree - b + 1), b) };
-        }
-
-        // The first 19 levels bring something new every two to four levels, so they never feel the same for long.
-        static void FirstWorld(Level level, int place, Random random)
-        {
-            if (place is 6 or 7 or 10 or 15 or 19) level.move = Round((place <= 7 ? 0.35 : 0.45) + random.NextDouble() * 0.25);
-            if (place is 8 or 9 or 10 or 13 or 17 or 18) level.gold = Array.Empty<int>();
-            if (place is 12 or 13 or 19) level.pulse = Round(0.30 + random.NextDouble() * 0.12);
-            if (place is 14 or 15 or 18) level.fade = true;
-            if (place is 16 or 17) level.turn = true;
         }
 
         // Gold comes once in a short level and twice in a longer one, when there are some spikes to take away.
@@ -262,8 +274,8 @@ namespace MyFault.Tools
         /// <summary>Let the robot play the level. Null if it finds no comfortable way to win.</summary>
         static Made Check(Level level, int seed, double leastWithoutPlan = 0, double mostWithoutPlan = 1)
         {
-            (double wins, double gold) = Solver.PlayWithoutPlan(level, 80, seed);
-            if (wins < leastWithoutPlan || wins > mostWithoutPlan || level.gold != null && gold < 0.8) return null;
+            (double wins, double gold, double shield) = Solver.PlayWithoutPlan(level, 80, seed);
+            if (wins < leastWithoutPlan || wins > mostWithoutPlan || level.gold != null && gold < 0.8 || level.shield != null && shield < 0.9) return null;
             int[] goal = Solver.Solve(level, 35, 30, 14, seed);
             if (goal == null) return null;
             Made made = null;
@@ -285,15 +297,31 @@ namespace MyFault.Tools
             return made;
         }
 
+        // Lets the robot without a plan play endless mode many times, and tells how far it gets.
+        static int TryEndless()
+        {
+            var scores = new int[400];
+            var seconds = new double[scores.Length];
+            Parallel.For(0, scores.Length, i => (scores[i], seconds[i]) = Solver.PlayEndless(i + 1));
+            Array.Sort(scores);
+            Array.Sort(seconds);
+            foreach (double part in new[] { 0.1, 0.25, 0.5, 0.75, 0.9, 0.99 })
+                Console.WriteLine($"{part:P0} get at most {scores[(int)(part * scores.Length)]} dots, {seconds[(int)(part * scores.Length)]:0} seconds");
+            var ends = new int[20];
+            foreach (int score in scores) ends[Math.Min(score / Endless.StageDots, ends.Length - 1)]++;
+            Console.WriteLine("ended in stage: " + string.Join(" ", ends));
+            return 0;
+        }
+
         static float Round(double value) => (float)Math.Round(value, 2);
 
         static string LevelsJson(Made[] made)
         {
-            var text = new StringBuilder("{\"levels\":[\n");
+            var text = new StringBuilder($"{{\"version\":{Version},\"levels\":[\n");
             for (int i = 0; i < made.Length; i++)
             {
                 Level l = made[i].Level;
-                text.Append($"{{\"number\":{l.number},\"speed\":{l.speed:0.##},\"turn\":{(l.turn ? "true" : "false")},\"pulse\":{l.pulse:0.##},\"fade\":{(l.fade ? "true" : "false")},{(l.move > 0 ? $"\"move\":{l.move:0.##}," : "")}{(l.gold != null ? $"\"gold\":[{string.Join(",", l.gold)}]," : "")}{(l.roads != null ? $"\"roads\":[{string.Join(",", l.roads.Select(r => $"{{\"from\":{r.from},\"length\":{r.length}}}"))}]," : "")}{(l.pair ? "\"pair\":true," : "")}{(l.clouds ? "\"clouds\":true," : "")}\"goal\":{l.goal},\"tip\":\"{l.tip}\",\"spikes\":{Spots(l.spikes)},\"dots\":{Spots(l.dots)}}}");
+                text.Append($"{{\"number\":{l.number},\"speed\":{l.speed:0.##},\"turn\":{(l.turn ? "true" : "false")},\"pulse\":{l.pulse:0.##},\"fade\":{(l.fade ? "true" : "false")},{(l.move > 0 ? $"\"move\":{l.move:0.##}," : "")}{(l.gold != null ? $"\"gold\":[{string.Join(",", l.gold)}]," : "")}{(l.roads != null ? $"\"roads\":[{string.Join(",", l.roads.Select(r => $"{{\"from\":{r.from},\"length\":{r.length}}}"))}]," : "")}{(l.pair ? "\"pair\":true," : "")}{(l.clouds ? "\"clouds\":true," : "")}{(l.spin != 0 ? $"\"spin\":{l.spin:0.##}," : "")}{(l.shield != null ? $"\"shield\":[{string.Join(",", l.shield)}]," : "")}{(l.boss ? "\"boss\":true," : "")}\"goal\":{l.goal},\"tip\":\"{l.tip}\",\"spikes\":{Spots(l.spikes)},\"dots\":{Spots(l.dots)}}}");
                 text.Append(i < made.Length - 1 ? ",\n" : "\n");
             }
             return text.Append("]}\n").ToString();
@@ -306,13 +334,13 @@ namespace MyFault.Tools
 
         static string Extras(Level l) => string.Join(", ", new[]
         {
-            l.clouds ? "clouds" : null, l.roads == null ? null : l.roads.Length > 1 ? "two fast roads" : l.roads[0].length > 150 ? "long fast road" : "fast road",
-            l.pair ? "two dots" : null, l.move > 0 ? "running dots" : null, l.gold != null ? "gold" : null, l.turn ? "turn" : null, l.pulse > 0 ? "slow-fast" : null, l.fade ? "fade" : null
+            l.boss ? "boss" : null, l.clouds ? "clouds" : null, l.spin != 0 ? "turning screen" : null, l.roads == null ? null : l.roads.Length > 1 ? "two fast roads" : l.roads[0].length > 150 ? "long fast road" : "fast road",
+            l.pair ? "two dots" : null, l.move > 0 ? "running dots" : null, l.gold != null ? "gold" : null, l.shield != null ? "shield" : null, l.turn ? "turn" : null, l.pulse > 0 ? "slow-fast" : null, l.fade ? "fade" : null
         }.Where(x => x != null));
 
         static string Report(Made[] made)
         {
-            var text = new StringBuilder("# The first 50 levels\n\nMade by the level maker. \"Win chance\" is the robot's guess for a player who knows the level and taps with a normal human error. \"Without plan\" is for a player who only reacts to what comes. Both are a guide to difficulty, not to fun.\n");
+            var text = new StringBuilder("# The 50 levels\n\nMade by the level maker. \"Win chance\" is the robot's guess for a player who knows the level and taps with a normal human error. \"Without plan\" is for a player who only reacts to what comes. Both are a guide to difficulty, not to fun.\n");
             for (int i = 0; i < made.Length; i++)
             {
                 if (i % WorldSize == 0) text.Append($"\n## World {i / WorldSize + 1}\n\n| Level | Dots | Start spikes | Speed | Extras | Tap goal | Seconds | Win chance | Without plan |\n|---|---|---|---|---|---|---|---|---|\n");

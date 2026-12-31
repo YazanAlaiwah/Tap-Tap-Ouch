@@ -20,8 +20,24 @@ namespace MyFault
 
         public GameState State { get; private set; }
         public Run Run { get; private set; }
+
+        /// <summary>The level as it is now. In endless mode this is the stage.</summary>
         public Level Level { get; private set; }
+
+        public bool Endless => Level.endless;
         public int LossesInARow { get; private set; }
+
+        /// <summary>How many shields the player used in this run.</summary>
+        public int ShieldsUsed { get; private set; }
+
+        /// <summary>True after an endless run that went further than ever before.</summary>
+        public bool NewBest { get; private set; }
+
+        /// <summary>The star is still possible, or already won.</summary>
+        public bool StarPossible => ShieldsUsed == 0 && Run.Taps <= Level.goal;
+
+        /// <summary>Which background colour belongs here, counted from 1.</summary>
+        public int World => Endless ? Run.DotsCollected / MyFault.Endless.StageDots + 1 : Levels.WorldOf(Level.number);
 
         /// <summary>True while the main screen covers the game.</summary>
         public bool Paused { get; set; }
@@ -29,7 +45,8 @@ namespace MyFault
         /// <summary>Time passed since the last fixed step, to draw smooth movement between steps.</summary>
         public double Leftover => leftover;
 
-        public bool CanSkip => State == GameState.Lost && LossesInARow >= LossesToSkip && Level.number < Levels.Count;
+        public bool CanSkip => State == GameState.Lost && !Endless && LossesInARow >= LossesToSkip && Level.number < Levels.Count;
+        public bool CanUseShield => State == GameState.Lost && Progress.Shields > 0;
 
         public event Action LevelLoaded;
         public event Action<GameState> StateChanged;
@@ -43,6 +60,15 @@ namespace MyFault
 
         /// <summary>The number of the spike that the last tap only just got away from.</summary>
         public event Action<int> CloseCall;
+
+        /// <summary>The player took a shield dot. False if they already had all shields.</summary>
+        public event Action<bool> ShieldTaken;
+
+        /// <summary>The number of the spike that broke on the shield.</summary>
+        public event Action<int> ShieldUsed;
+
+        /// <summary>Endless mode goes on with something new.</summary>
+        public event Action StageChanged;
 
         void Awake()
         {
@@ -59,16 +85,26 @@ namespace MyFault
 
         void OnApplicationPause(bool paused)
         {
-            // Coming back in the middle of a run would be an unfair loss, so the level starts again.
-            if (paused && State == GameState.Playing) Load(Level.number);
+            // Coming back in the middle of a run would be an unfair loss, so the run waits for a tap.
+            if (paused && State == GameState.Playing) SetState(GameState.Ready);
         }
 
         public void Load(int number)
         {
             if (Level == null || Level.number != number) LossesInARow = 0;
-            Level = Levels.Get(number);
-            Run = new Run(Level);
+            Begin(Levels.Get(number));
+        }
+
+        /// <summary>Starts endless mode. The dots are somewhere else every time.</summary>
+        public void LoadEndless() => Begin(MyFault.Endless.Stage(0, UnityEngine.Random.Range(1, int.MaxValue)));
+
+        void Begin(Level level)
+        {
+            Level = level;
+            Run = new Run(level);
             leftover = 0;
+            ShieldsUsed = 0;
+            NewBest = false;
             LevelLoaded?.Invoke();
             SetState(GameState.Ready);
         }
@@ -89,7 +125,8 @@ namespace MyFault
                     break;
                 case GameState.Lost:
                     if (stateTime < ResultPause) return;
-                    Load(Level.number);
+                    if (Endless) LoadEndless();
+                    else Load(Level.number);
                     SetState(GameState.Playing);
                     break;
                 case GameState.Won:
@@ -104,6 +141,17 @@ namespace MyFault
             if (!CanSkip) return;
             Progress.Unlock(Level.number + 1);
             Load(Level.number + 1);
+        }
+
+        /// <summary>The spike that ended the run breaks, and the run goes on from there after a tap.</summary>
+        public void UseShield()
+        {
+            if (!CanUseShield || !Progress.TakeShield()) return;
+            int spike = Run.HitSpike;
+            Run.UseShield();
+            ShieldsUsed++;
+            ShieldUsed?.Invoke(spike);
+            SetState(GameState.Ready);
         }
 
         public void Advance(float seconds)
@@ -126,16 +174,30 @@ namespace MyFault
                     continue;
                 }
 
+                if (result == StepResult.Shield)
+                {
+                    ShieldTaken?.Invoke(Progress.AddShield());
+                    continue;
+                }
+
                 if (result == StepResult.Lost)
                 {
                     LossesInARow++;
+                    // After a shield the same run can go even further, and that is still the new best.
+                    if (Endless) NewBest |= Progress.FinishEndless(Run.DotsCollected);
                     SetState(GameState.Lost);
                     return;
                 }
 
                 DotCollected?.Invoke(Run.DotsCollected - 1);
+                if (Run.Level != Level)
+                {
+                    Level = Run.Level;
+                    StageChanged?.Invoke();
+                }
+
                 if (result != StepResult.Won) continue;
-                Progress.Beat(Level.number, Run.Taps);
+                Progress.Beat(Level.number, Run.Taps, ShieldsUsed > 0);
                 LossesInARow = 0;
                 SetState(GameState.Won);
                 return;

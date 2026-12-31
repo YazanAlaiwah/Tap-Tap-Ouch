@@ -16,13 +16,13 @@ namespace MyFault.Tools
                 case 2: return Make(1.50f, "Every tap leaves a spike.", In(100), Out(220), In(330));
                 case 3: return Make(1.55f, "Your spikes stay. Don't touch them.", In(90), Out(200), In(100));
 
-                case 11:
+                case 8:
                 {
                     Level level = Make(1.75f, "Looks scary. Do nothing.", Out(125), Out(285), Out(165), Out(45));
                     level.spikes = AllRoundInside();
                     return level;
                 }
-                case 31:
+                case 27:
                 {
                     Level level = Make(1.75f, "One tap. Just one.", Out(120), Out(260), In(80), In(200));
                     level.pulse = 0.3f;
@@ -38,20 +38,24 @@ namespace MyFault.Tools
             {
                 case 4: return "Two spikes are already here. Not your fault. Yet.";
                 case 5: return "Fewer taps, fewer spikes.";
-                case 6: return "This dot runs away.";
-                case 8: return "Gold takes a spike away. Be quick.";
-                case 10: return "A tricky one.";
-                case 12: return "Now slow. Now fast.";
-                case 14: return "Your spikes fade. They still hurt.";
-                case 16: return "Every dot turns you around.";
-                case 21: return "Fast road. Hold on.";
-                case 23: return "Two fast roads.";
-                case 25: return "A very long one.";
-                case 27: return "Two dots. Which one first?";
-                case 35: return "Clouds! Remember your spikes.";
-                case 38: return "It runs into the clouds.";
-                case 42: return "Now everything together.";
-                case 50: return "The last one. This one is on you.";
+                case 7: return "Three spikes this time.";
+                case 10: return "After this one it gets weird.";
+                case 11: return "Fast road. Hold on.";
+                case 13: return "Two fast roads.";
+                case 14: return "Gold takes a spike away. Be quick.";
+                case 16: return "Green gives you a shield.";
+                case 17: return "Two dots. Which one first?";
+                case 20: return "This dot runs away.";
+                case 23: return "Clouds! Remember your spikes.";
+                case 26: return "Now slow. Now fast.";
+                case 29: return "Every dot turns you around.";
+                case 32: return "It's not you. The screen is turning.";
+                case 35: return "Your spikes fade. They still hurt.";
+                case 38: return "A very long one.";
+                case 40: return "It runs into the clouds.";
+                case 41: return "Now everything together.";
+                case 49: return "Take the shield. You will need it.";
+                case 50: return "Everything at once. This one is on you.";
             }
             return null;
         }
