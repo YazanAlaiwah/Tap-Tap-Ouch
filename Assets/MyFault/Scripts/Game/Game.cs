@@ -86,7 +86,9 @@ namespace MyFault
         void OnApplicationPause(bool paused)
         {
             // Coming back in the middle of a run would be an unfair loss, so the run waits for a tap.
-            if (paused && State == GameState.Playing) SetState(GameState.Ready);
+            if (!paused || State != GameState.Playing) return;
+            SaveEndless();
+            SetState(GameState.Ready);
         }
 
         public void Load(int number)
@@ -98,8 +100,15 @@ namespace MyFault
         /// <summary>Starts endless mode. The dots are somewhere else every time.</summary>
         public void LoadEndless() => Begin(MyFault.Endless.Stage(0, UnityEngine.Random.Range(1, int.MaxValue)));
 
+        // The best run counts too when the player leaves before it is over.
+        void SaveEndless()
+        {
+            if (Level != null && Endless) NewBest |= Progress.FinishEndless(Run.DotsCollected);
+        }
+
         void Begin(Level level)
         {
+            SaveEndless();
             Level = level;
             Run = new Run(level);
             leftover = 0;
@@ -184,7 +193,7 @@ namespace MyFault
                 {
                     LossesInARow++;
                     // After a shield the same run can go even further, and that is still the new best.
-                    if (Endless) NewBest |= Progress.FinishEndless(Run.DotsCollected);
+                    SaveEndless();
                     SetState(GameState.Lost);
                     return;
                 }

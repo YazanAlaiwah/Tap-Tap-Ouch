@@ -55,8 +55,8 @@ namespace MyFault
                     ? effect.CallStatic<AndroidJavaObject>("createPredefined", ClickEffect)
                     : effect.CallStatic<AndroidJavaObject>("createOneShot", (long)tapMilliseconds, DefaultAmplitude);
                 hit = effect.CallStatic<AndroidJavaObject>("createOneShot", (long)hitMilliseconds, StrongestAmplitude);
-                win = effect.CallStatic<AndroidJavaObject>("createWaveform", WinTimes, WinStrengths, -1);
                 vibrator = found;
+                win = effect.CallStatic<AndroidJavaObject>("createWaveform", WinTimes, WinStrengths, -1);
             }
             catch (AndroidJavaException problem)
             {
@@ -71,7 +71,7 @@ namespace MyFault
 
         void Play(AndroidJavaObject effect)
         {
-            if (vibrator != null && Settings.Vibration) vibrator.Call("vibrate", effect);
+            if (vibrator != null && effect != null && Settings.Vibration) vibrator.Call("vibrate", effect);
         }
 
         void OnDestroy()

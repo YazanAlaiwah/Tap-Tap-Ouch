@@ -32,8 +32,8 @@ namespace MyFault
         // How long a short word like "Close!" stays while the player goes on.
         const float WordTime = 0.7f, StageWordTime = 1.3f;
 
-        // In endless mode, this close to the best run is "So close!" too.
-        const int CloseToBest = 2;
+        // In endless mode, this close to a good best run is "So close!" too.
+        const int CloseToBest = 2, GoodRun = 5;
 
         float messageAge, wordLeft, tapsLeft;
         int starsBefore;
@@ -132,7 +132,7 @@ namespace MyFault
             {
                 int missing = Progress.BestEndless - run.DotsCollected;
                 if (game.NewBest) line = "New best!";
-                else if (missing <= CloseToBest) line = "So close!";
+                else if (missing <= CloseToBest && run.DotsCollected >= GoodRun) line = "So close!";
                 string best = game.NewBest ? "" : $" Your best is {Progress.BestEndless}.";
                 Say(line, $"{Lines.Dots(run.DotsCollected)}.{best} Tap to try again.");
             }
