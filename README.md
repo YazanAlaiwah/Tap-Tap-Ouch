@@ -1,0 +1,85 @@
+<img src="Assets/MyFault/Art/Icon.png" width="120" alt="The app icon: a ball with a face, poked by a spike">
+
+# Tap Tap Ouch
+
+A small one-tap game for phones, made with Unity. (The project folder still has the old name, MyFault.)
+
+A ball runs round a ring by itself. Tap, and it jumps to the other side of the line, but it leaves a spike where it was. Collect all the blue dots to win. Touch a spike and you lose, and it was probably your own spike.
+
+## What the game has
+
+- **50 levels** with a boss at the end. A level is a few seconds long and starts again at once after losing.
+- **Endless mode** that brings something new every few dots.
+- **A star in every level** for winning with few taps. Stars unlock new balls.
+- **New things on the way:** fast roads, gold dots, flipping spikes, two dots at once, bombs, a crawling spike, running dots, clouds, slow and fast, hurry, turning back, a turning screen and fading spikes.
+- **8 looks** that change on the way, and one more for the boss.
+- **10 languages:** English, Spanish, Portuguese, Hindi, Indonesian, Russian, Arabic, Turkish, French and German. The game starts in the language of the phone.
+- Works without internet. No ads, no accounts, and it collects nothing about the player.
+
+## Play it on the computer
+
+1. Install **Unity 6000.7.0f1** with Unity Hub. Add **Android Build Support** if you want to make the phone app.
+2. Open this folder in Unity Hub.
+3. Open the scene `Assets/MyFault/Scenes/Game.unity`.
+4. Choose a portrait size in the Game window, for example 1080 x 2160, and press Play.
+
+Click or press the space bar to tap. Escape is the back button of the phone.
+
+## Make the phone app
+
+In Unity: **File > Build Profiles > Android > Build**. It makes an APK file that you can copy to an Android phone (Android 8 or newer).
+
+The app is signed with Unity's test key. That is fine for friends, but not for Google Play.
+
+## Where things are
+
+| Folder | What is inside |
+|---|---|
+| `Assets/MyFault/Scripts/Core` | The rules. No Unity in here, so the level maker and the tests use the same rules as the game. |
+| `Assets/MyFault/Scripts/Game` | Everything you see and hear: the ring, menus, sounds, languages, saving. |
+| `Assets/MyFault/Resources/levels.json` | The levels. Made by the level maker, so don't change it by hand. |
+| `Assets/MyFault/Resources/texts.json` | Every text in all languages. |
+| `Assets/MyFault/Art`, `Sounds`, `Fonts` | Pictures, sounds and fonts. `Balls.asset` and `Looks.asset` are the lists of balls and looks. |
+| `Assets/MyFault/Tests` | Tests for the rules, the levels, the looks and the texts. |
+| `Tools/LevelMaker` | Makes the levels and plays them with a robot. |
+| `Tools/MusicMaker` | Makes the music. |
+| `Builds` | The finished apps. Not saved in git. |
+
+## Make the levels again
+
+You need the .NET SDK. Run this in the project folder:
+
+```
+dotnet run -c Release --project Tools/LevelMaker
+```
+
+It takes some minutes. For every level it tries many ideas, lets a robot play them, and keeps the one that is as hard as we want. It writes `levels.json`, the robot's answers for the tests, and a table of all levels in `Tools/LevelMaker/LEVELS.md`.
+
+- What each level has in it and how hard it should be is at the top of `Tools/LevelMaker/Program.cs`.
+- To only look at some levels without saving: `dotnet run -c Release --project Tools/LevelMaker . 21 40`
+- When levels change, make `Version` in `Program.cs` one higher. Players then start again at level 1.
+
+## Run the tests
+
+In Unity: **Window > General > Test Runner > EditMode > Run All**.
+
+The tests also play every level with the robot's answers, so they show if a change in the rules breaks a level.
+
+## Add a text
+
+Use `Words.Get("The English text")` in the code and add a row with all 10 languages to `texts.json`. A test fails if a text is missing or not used any more.
+
+## Before the game goes public
+
+- [ ] Take out the level chooser in the settings. It is only for testing (`TestLevels.cs`).
+- [ ] Choose the final app id. It can never change after the first upload to Google Play.
+- [ ] Put a real name in "Company Name" in the Player Settings.
+- [ ] Make an own signing key and keep a copy in a safe place.
+- [ ] Let people who speak the languages check the texts, and look at Hindi and Arabic on a real phone.
+- [ ] Check that nobody else owns the name.
+
+## Who made what
+
+- Sounds: [Kenney](https://www.kenney.nl), free to use (CC0). The list is in `Assets/MyFault/Sounds`.
+- Fonts: Anton, Fira Sans, Khand and Lalezar, all under the SIL Open Font License. The licences are next to the fonts.
+- Music, pictures, levels and code were made for this game, with a lot of help from AI.
