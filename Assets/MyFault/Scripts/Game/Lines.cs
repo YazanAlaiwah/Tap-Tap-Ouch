@@ -75,6 +75,9 @@ namespace MyFault
             return Words.Get("{0}!", Words.Upper(text.Substring(0, 1)) + text.Substring(1));
         }
 
+        /// <summary>Under the daily level, before and after the player has won it.</summary>
+        public static string Daily(bool won) => Words.Get(won ? "A new one comes tomorrow." : "The same level for everyone today.");
+
         public static string Dots(int count) => count == 1 ? Words.Get("1 dot.") : Words.Get("{0} dots.", count);
 
         static string Taps(int count) => count == 1 ? Words.Get("1 tap.") : Words.Get("{0} taps.", count);

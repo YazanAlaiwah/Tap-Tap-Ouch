@@ -5,7 +5,11 @@ using UnityEngine.UI;
 
 namespace MyFault
 {
-    /// <summary>The main screen with the play button, endless mode, the balls and the settings.</summary>
+    /// <summary>
+    /// The main screen with the play button, the daily level, all levels, endless mode, the balls and the settings.
+    /// It comes after the game in every frame, so that the space bar that presses play doesn't start the level too.
+    /// </summary>
+    [DefaultExecutionOrder(10)]
     public sealed class Home : MonoBehaviour
     {
         // The little player that runs round the play button: seconds per round, and between two jumps.
@@ -29,10 +33,21 @@ namespace MyFault
         [SerializeField] Button play;
         [SerializeField] TMP_Text playLabel;
         [SerializeField] TMP_Text level;
+        [SerializeField] Button daily;
+        [SerializeField] TMP_Text dailyLabel;
+
+        [Tooltip("Shown until the player has won the daily level.")]
+        [SerializeField] GameObject newDaily;
         [SerializeField] Button endless;
         [SerializeField] TMP_Text endlessLabel;
         [SerializeField] Button settings;
         [SerializeField] TMP_Text settingsLabel;
+
+        [Header("Levels")]
+        [SerializeField] LevelsScreen levelsScreen;
+        [SerializeField] Button levels;
+        [SerializeField] TMP_Text levelsLabel;
+        [SerializeField] Button levelsBack;
 
         [Header("Balls")]
         [SerializeField] BallList ballList;
@@ -70,7 +85,11 @@ namespace MyFault
         void Awake()
         {
             play.onClick.AddListener(Play);
+            daily.onClick.AddListener(PlayDaily);
             endless.onClick.AddListener(PlayEndless);
+            levels.onClick.AddListener(() => ShowLevels(true));
+            levelsBack.onClick.AddListener(() => ShowLevels(false));
+            levelsScreen.Chosen += PlayLevel;
             balls.onClick.AddListener(() => ShowBalls(true));
             ballsBack.onClick.AddListener(() => ShowBalls(false));
             settings.onClick.AddListener(() => ShowSettings(true));
@@ -94,8 +113,12 @@ namespace MyFault
             // The Android back button arrives as Escape.
             Keyboard keyboard = Keyboard.current;
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) GoBack();
+            else if (keyboard != null && OnTop && (keyboard.spaceKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame)) Play();
             if (panel.activeSelf) MoveRunner(Time.unscaledDeltaTime);
         }
+
+        // The main screen is open, and no other screen is over it.
+        bool OnTop => panel.activeSelf && !settingsPanel.activeSelf && !ballsScreen.gameObject.activeSelf && !languageScreen.gameObject.activeSelf && !levelsScreen.gameObject.activeSelf;
 
         /// <summary>Leaves the level and shows the main screen.</summary>
         public void Open()
@@ -119,6 +142,7 @@ namespace MyFault
             game.Paused = true;
             panel.SetActive(true);
             settingsPanel.SetActive(false);
+            levelsScreen.gameObject.SetActive(false);
             ballsScreen.gameObject.SetActive(false);
             languageScreen.gameObject.SetActive(false);
         }
@@ -131,13 +155,14 @@ namespace MyFault
             ringPicture.sprite = look.ring;
             ringPicture.color = look.plain ? look.ink : Color.white;
             ringPicture.rectTransform.sizeDelta = look.ring.bounds.size * (ring.rect.width / RingSize);
-            title.color = level.color = look.ink;
-            play.image.color = endless.image.color = balls.image.color = settings.image.color = look.ink;
-            playLabel.color = endlessLabel.color = ballsLabel.color = settingsLabel.color = look.back;
+            title.color = look.ink;
+            play.image.color = daily.image.color = levels.image.color = endless.image.color = balls.image.color = settings.image.color = look.ink;
+            playLabel.color = level.color = dailyLabel.color = levelsLabel.color = endlessLabel.color = ballsLabel.color = settingsLabel.color = look.back;
             settingsTitle.color = soundName.color = musicName.color = vibrationName.color = languageName.color = color;
-            back.image.color = ballsBack.image.color = language.image.color = languageBack.image.color = color;
+            back.image.color = ballsBack.image.color = levelsBack.image.color = language.image.color = languageBack.image.color = color;
             level.text = Words.Get(Levels.Get(Progress.Latest).boss ? "BOSS LEVEL {0}" : "LEVEL {0}", Progress.Latest);
             languageLabel.text = Words.Language.name;
+            newDaily.SetActive(!Progress.HasWonDaily(Daily.Today));
             ShowBall();
         }
 
@@ -161,6 +186,19 @@ namespace MyFault
             game.Paused = false;
         }
 
+        void PlayDaily()
+        {
+            game.LoadDaily();
+            Play();
+        }
+
+        void PlayLevel(int number)
+        {
+            levelsScreen.gameObject.SetActive(false);
+            game.Load(number);
+            Play();
+        }
+
         void PlayEndless()
         {
             game.LoadEndless();
@@ -175,6 +213,13 @@ namespace MyFault
             ShowBall();
             // The ring behind this screen already shows the chosen ball.
             if (!show) game.Load(Progress.Latest);
+        }
+
+        void ShowLevels(bool show)
+        {
+            sounds.Button();
+            if (show) levelsScreen.Open(Color);
+            else levelsScreen.gameObject.SetActive(false);
         }
 
         void ShowSettings(bool show)
@@ -232,6 +277,7 @@ namespace MyFault
             if (languageScreen.gameObject.activeSelf) ShowLanguages(false);
             else if (settingsPanel.activeSelf) ShowSettings(false);
             else if (ballsScreen.gameObject.activeSelf) ShowBalls(false);
+            else if (levelsScreen.gameObject.activeSelf) ShowLevels(false);
             else if (!panel.activeSelf) Open();
             else if (Site.Now.CanClose) Application.Quit();
         }

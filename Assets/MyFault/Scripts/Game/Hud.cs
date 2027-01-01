@@ -20,8 +20,10 @@ namespace MyFault
         [SerializeField] TMP_Text small;
         [SerializeField] Button homeButton;
         [SerializeField] TMP_Text homeLabel;
-        [SerializeField] Button skipButton;
-        [SerializeField] TMP_Text skipLabel;
+
+        [Tooltip("Skips a level, tries again for the star, or shares the score of the day.")]
+        [SerializeField] Button extraButton;
+        [SerializeField] TMP_Text extraLabel;
 
         // How long a short word like "Close!" stays while the player goes on.
         const float WordTime = 0.7f, StageWordTime = 1.3f;
@@ -31,12 +33,12 @@ namespace MyFault
 
         float messageAge, wordLeft, tapsLeft;
         int starsBefore;
-        bool bossBefore;
+        bool bossBefore, copied;
 
         void Awake()
         {
             homeButton.onClick.AddListener(home.Open);
-            skipButton.onClick.AddListener(Skip);
+            extraButton.onClick.AddListener(DoExtra);
             tapsLeft = taps.rectTransform.anchoredPosition.x;
         }
 
@@ -76,7 +78,8 @@ namespace MyFault
         // Without a tip of its own, a long level tells that old spikes go away.
         string Tip => game.Endless || LevelTip == "" && game.Level.keep > 0 ? Words.Get("Only your last {0} spikes stay.", game.Level.keep) : LevelTip;
 
-        string LevelTip => string.IsNullOrEmpty(game.Level.tip) ? "" : Words.Get(game.Level.tip);
+        // A daily level tells what is in it, because the player may not know all of it yet.
+        string LevelTip => game.Daily ? Lines.Stage(game.Level) : string.IsNullOrEmpty(game.Level.tip) ? "" : Words.Get(game.Level.tip);
 
         void OnGoldTaken(int spike) => SayWord(Words.Get("One spike less!"));
         void OnCloseCall(int spike) => SayWord(Words.Get("Close!"));
@@ -99,10 +102,11 @@ namespace MyFault
         {
             Level level = game.Level;
             Run run = game.Run;
+            copied = false;
             switch (state)
             {
                 case GameState.Ready:
-                    if (run.Steps == 0) Say(Words.Get(level.boss ? "BOSS! Tap to start" : "Tap to start"), game.Endless ? Words.Get("How far can you go?") : Tip);
+                    if (run.Steps == 0) Say(Words.Get(level.boss ? "BOSS! Tap to start" : "Tap to start"), game.Endless ? Words.Get("How far can you go?") : game.Daily ? Lines.Daily(DailyWon) : Tip);
                     else Say(Words.Get("Tap to go on"), "");
                     starsBefore = Progress.Stars;
                     bossBefore = level.boss && Progress.HasBeaten(level.number);
@@ -113,6 +117,9 @@ namespace MyFault
                 case GameState.Lost:
                     ShowLoss(level, run);
                     break;
+                case GameState.Won when game.Daily:
+                    Say(Daily.Score(Progress.Ouches(game.Day)), Lines.Daily(true));
+                    break;
                 case GameState.Won:
                     string cheer = level.boss ? Words.Get("BOSS DOWN!") : Words.Get("Level {0} clear!", level.number);
                     Say(cheer, Lines.Won(level, run.Taps, NewBall(), balls.StarsToNext(Progress.Stars), level.number == Levels.Count));
@@ -120,6 +127,8 @@ namespace MyFault
             }
             Paint();
         }
+
+        bool DailyWon => game.Daily && Progress.HasWonDaily(game.Day);
 
         void ShowLoss(Level level, Run run)
         {
@@ -152,20 +161,36 @@ namespace MyFault
             LookList.Look look = looks.Of(game.World);
             Color ink = won ? Palette.WonInk : state == GameState.Lost ? Palette.Ink : look.ink;
             Color onInk = won ? Palette.Won : state == GameState.Lost ? Palette.Lost : look.back;
-            levelName.text = game.Endless ? Words.Get("ENDLESS") : game.Level.boss ? Words.Get("BOSS") : Words.Get("LEVEL {0}", game.Level.number);
+            levelName.text = game.Endless ? Words.Get("ENDLESS") : game.Daily ? Words.Get("DAILY {0}", game.Day) : game.Level.boss ? Words.Get("BOSS") : Words.Get("LEVEL {0}", game.Level.number);
             levelName.color = big.color = small.color = taps.color = ink;
-            homeButton.image.color = skipButton.image.color = ink;
-            homeLabel.color = skipLabel.color = onInk;
-            skipButton.gameObject.SetActive(game.CanSkip);
-            star.enabled = !game.Endless;
-            taps.rectTransform.anchoredPosition = new Vector2(game.Endless ? levelName.rectTransform.anchoredPosition.x : tapsLeft, taps.rectTransform.anchoredPosition.y);
+            homeButton.image.color = extraButton.image.color = ink;
+            homeLabel.color = extraLabel.color = onInk;
+            string extra = Extra;
+            extraButton.gameObject.SetActive(extra != null);
+            if (extra != null) extraLabel.text = extra;
+            bool hasStar = !game.Endless && !game.Daily;
+            star.enabled = hasStar;
+            taps.rectTransform.anchoredPosition = new Vector2(!hasStar ? levelName.rectTransform.anchoredPosition.x : tapsLeft, taps.rectTransform.anchoredPosition.y);
             ShowTaps();
         }
 
-        void Skip()
+        bool CanShare => DailyWon && (game.State == GameState.Won || game.State == GameState.Ready && game.Run.Steps == 0);
+
+        // What the extra button does now, or null if there is none.
+        string Extra => game.CanSkip ? Words.Get("SKIP LEVEL") : game.MissedStar ? Words.Get("TRY AGAIN") : !CanShare ? null : copied ? Words.Get("COPIED!") : Words.Get("SHARE");
+
+        void DoExtra()
         {
             sounds.Button();
-            game.Skip();
+            if (game.CanSkip) game.Skip();
+            else if (game.MissedStar) game.Again();
+            else if (CanShare) Site.Now.Share(Daily.Message(game.Day, Progress.Ouches(game.Day), Site.Now.Link), ShowCopied);
+        }
+
+        void ShowCopied()
+        {
+            copied = true;
+            Paint();
         }
 
         // The star stays bright for as long as the player can still get it.
@@ -174,6 +199,13 @@ namespace MyFault
             if (game.Endless)
             {
                 taps.text = Words.Get("BEST {0}", Progress.BestEndless);
+                taps.alpha = 1;
+                return;
+            }
+
+            if (game.Daily)
+            {
+                taps.text = Words.Get("OUCH x{0}", Progress.Ouches(game.Day));
                 taps.alpha = 1;
                 return;
             }

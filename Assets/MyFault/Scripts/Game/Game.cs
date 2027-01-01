@@ -25,6 +25,11 @@ namespace MyFault
         public Level Level { get; private set; }
 
         public bool Endless => Level.endless;
+
+        /// <summary>The day of the daily level that is played now, or 0 for all other levels.</summary>
+        public int Day { get; private set; }
+
+        public bool Daily => Day > 0;
         public int LossesInARow { get; private set; }
 
         /// <summary>True after an endless run that went further than ever before.</summary>
@@ -34,7 +39,7 @@ namespace MyFault
         public bool StarPossible => Run.Taps <= Level.goal;
 
         /// <summary>Which look belongs here, counted from 1.</summary>
-        public int World => Endless ? Run.DotsCollected / MyFault.Endless.StageDots + 1 : Levels.WorldOf(Level.number);
+        public int World => Endless ? Run.DotsCollected / MyFault.Endless.StageDots + 1 : Daily ? MyFault.Daily.WorldOf(Day) : Levels.WorldOf(Level.number);
 
         /// <summary>True while the main screen covers the game.</summary>
         public bool Paused { get; set; }
@@ -42,7 +47,11 @@ namespace MyFault
         /// <summary>Time passed since the last fixed step, to draw smooth movement between steps.</summary>
         public double Leftover => leftover;
 
-        public bool CanSkip => State == GameState.Lost && !Endless && LossesInARow >= LossesToSkip && Level.number < Levels.Count;
+        /// <summary>Only the newest level. From an old one the player can go anywhere.</summary>
+        public bool CanSkip => State == GameState.Lost && !Endless && !Daily && LossesInARow >= LossesToSkip && Level.number == Progress.Latest && Level.number < Levels.Count;
+
+        /// <summary>The player won a level, but the star is still missing.</summary>
+        public bool MissedStar => State == GameState.Won && !Daily && !StarPossible;
 
         public event Action LevelLoaded;
         public event Action<GameState> StateChanged;
@@ -99,12 +108,30 @@ namespace MyFault
 
         public void Load(int number)
         {
-            if (Level == null || Level.number != number) LossesInARow = 0;
+            if (Level == null || Daily || Level.number != number) LossesInARow = 0;
             Begin(Levels.Get(number));
         }
 
         /// <summary>Starts endless mode. The dots are somewhere else every time.</summary>
         public void LoadEndless() => Begin(MyFault.Endless.Stage(0, UnityEngine.Random.Range(1, int.MaxValue)));
+
+        /// <summary>Starts the level of today. It stays the same until the player leaves it, also after midnight.</summary>
+        public void LoadDaily()
+        {
+            LossesInARow = 0;
+            BeginDaily(MyFault.Daily.Today);
+        }
+
+        void BeginDaily(int day) => Begin(MyFault.Daily.Get(day), day);
+
+        /// <summary>The same level again, and it starts at once.</summary>
+        public void Again()
+        {
+            if (Endless) LoadEndless();
+            else if (Daily) BeginDaily(Day);
+            else Load(Level.number);
+            SetState(GameState.Playing);
+        }
 
         // The best run counts too when the player leaves before it is over.
         void SaveEndless()
@@ -112,10 +139,11 @@ namespace MyFault
             if (Level != null && Endless) NewBest |= Progress.FinishEndless(Run.DotsCollected);
         }
 
-        void Begin(Level level)
+        void Begin(Level level, int day = 0)
         {
             SaveEndless();
             Level = level;
+            Day = day;
             Run = new Run(level);
             leftover = 0;
             NewBest = false;
@@ -139,13 +167,12 @@ namespace MyFault
                     break;
                 case GameState.Lost:
                     if (stateTime < ResultPause) return;
-                    if (Endless) LoadEndless();
-                    else Load(Level.number);
-                    SetState(GameState.Playing);
+                    Again();
                     break;
                 case GameState.Won:
                     if (stateTime < ResultPause) return;
-                    Load(Mathf.Min(Level.number + 1, Levels.Count));
+                    if (Daily) BeginDaily(Day);
+                    else Load(Progress.After(Level.number));
                     break;
             }
         }
@@ -193,6 +220,7 @@ namespace MyFault
                 {
                     LossesInARow++;
                     SaveEndless();
+                    if (Daily) Progress.FinishDaily(Day, false);
                     SetState(GameState.Lost);
                     return;
                 }
@@ -205,7 +233,8 @@ namespace MyFault
                 }
 
                 if (result != StepResult.Won) continue;
-                Progress.Beat(Level.number, Run.Taps);
+                if (Daily) Progress.FinishDaily(Day, true);
+                else Progress.Beat(Level.number, Run.Taps);
                 LossesInARow = 0;
                 SetState(GameState.Won);
                 return;

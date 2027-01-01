@@ -10,7 +10,8 @@ A ball runs round a ring by itself. Tap, and it jumps to the other side of the l
 
 - **200 levels** in waves of ten: each wave starts easy, gets hard at the end and finishes with something short or silly. Bosses wait at 100 and 200. A level is a few seconds long and starts again at once after losing.
 - **Endless mode** that brings something new every few dots.
-- **A star in every level** for winning with few taps.
+- **A star in every level** for winning with few taps. Old levels stay open, so a missing star can still be won.
+- **A daily level** that is the same for everybody. The score is how often you say ouch before you win, and a button shares it with friends.
 - **12 balls:** ten for stars, and one from each boss.
 - **A present every day:** a ball you don't have yet, to play with until midnight.
 - **New things on the way:** fast roads, gold dots, flipping spikes, two dots at once, bombs, a crawling spike, running dots, clouds, slow and fast, hurry, turning back, a turning screen, fading spikes, two crawling spikes, and long levels where only your last five spikes stay.
@@ -25,7 +26,7 @@ A ball runs round a ring by itself. Tap, and it jumps to the other side of the l
 3. Open the scene `Assets/MyFault/Scenes/Game.unity`.
 4. Choose a portrait size in the Game window, for example 1080 x 2160, and press Play.
 
-Click or press the space bar to tap. Escape is the back button of the phone.
+Click or press the space bar to tap. On the main screen the space bar presses Play. Escape is the back button of the phone.
 
 ## Make the phone app
 
@@ -42,7 +43,9 @@ There is one project for all web sites. Each site has a small file in `Assets/My
 3. To try it here, run `node Tools/WebTest/server.js` in the project folder and open http://localhost:8123. A browser can't start the game straight from the folder.
 4. Afterwards choose Android again in **File > Build Profiles**.
 
-The web version has no vibration, no level chooser and no way to close the game. In a wide window the ring and the texts stay in the middle.
+The web version has no vibration, no level chooser for testing and no way to close the game. In a wide window the ring is much bigger and the buttons move to its sides (`WidePlace` in the scene, `ScreenFit.cs`).
+
+When the game has a page, put its address into `Link` in the file of the site. Then it goes at the end of every shared score.
 
 ## Where things are
 
@@ -51,8 +54,10 @@ The web version has no vibration, no level chooser and no way to close the game.
 | `Assets/MyFault/Scripts/Core` | The rules. No Unity in here, so the level maker and the tests use the same rules as the game. |
 | `Assets/MyFault/Scripts/Game` | Everything you see and hear: the ring, menus, sounds, languages, saving. |
 | `Assets/MyFault/Resources/levels.json` | The levels. Made by the level maker, so don't change it by hand. |
+| `Assets/MyFault/Resources/daily.json` | The daily levels. Made by the level maker too. |
 | `Assets/MyFault/Resources/texts.json` | Every text in all languages. |
 | `Assets/MyFault/Art`, `Sounds`, `Fonts` | Pictures, sounds and fonts. `Balls.asset` and `Looks.asset` are the lists of balls and looks. |
+| `Assets/MyFault/Plugins/WebGL` | A little JavaScript: sharing and copying the score in a browser. |
 | `Assets/WebGLTemplates/TapTapOuch` | The web page around the game, with the loading bar. |
 | `Assets/MyFault/Tests` | Tests for the rules, the levels, the looks and the texts. |
 | `Tools/LevelMaker` | Makes the levels and plays them with a robot. |

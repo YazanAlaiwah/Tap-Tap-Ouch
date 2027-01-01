@@ -33,6 +33,11 @@ namespace MyFault
             public int gift;
             public bool giftSeen;
             public bool giftOn;
+
+            /// <summary>The daily level that the player tried last: its day, how often it hurt before winning, and if it is won.</summary>
+            public int dailyDay;
+            public int dailyOuches;
+            public bool dailyWon;
         }
 
         static Data data;
@@ -63,6 +68,11 @@ namespace MyFault
         public static bool GiftSeen => Saved.giftSeen;
         public static bool GiftOn => Saved.giftOn;
 
+        /// <summary>The losses before the first win of this day. Playing it again changes nothing.</summary>
+        public static int Ouches(int day) => Saved.dailyDay == day ? Saved.dailyOuches : 0;
+
+        public static bool HasWonDaily(int day) => Saved.dailyDay == day && Saved.dailyWon;
+
         /// <summary>How many levels have their star.</summary>
         public static int Stars
         {
@@ -89,6 +99,14 @@ namespace MyFault
             Unlock(level + 1);
         }
 
+        /// <summary>The level after this one. For an old level that is the next one where the star is missing, up to the newest level.</summary>
+        public static int After(int level)
+        {
+            for (int next = level + 1; next < Latest; next++)
+                if (!HasStar(next)) return next;
+            return Latest;
+        }
+
         /// <summary>Open a level without beating the one before it.</summary>
         public static void Unlock(int level)
         {
@@ -110,6 +128,16 @@ namespace MyFault
             Saved.endless = dots;
             Save();
             return true;
+        }
+
+        /// <summary>The player lost or won the daily level of this day.</summary>
+        public static void FinishDaily(int day, bool won)
+        {
+            if (HasWonDaily(day)) return;
+            if (Saved.dailyDay != day) (Saved.dailyDay, Saved.dailyOuches) = (day, 0);
+            if (!won) Saved.dailyOuches++;
+            Saved.dailyWon = won;
+            Save();
         }
 
         public static void ChooseBall(int ball)

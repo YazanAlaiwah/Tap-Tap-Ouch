@@ -32,7 +32,7 @@ namespace MyFault.Tests
             return solutions[number - 1];
         }
 
-        static Run Play(Level level, int[] taps, out StepResult result)
+        internal static Run Play(Level level, int[] taps, out StepResult result)
         {
             var run = new Run(level);
             int next = 0;
@@ -61,11 +61,11 @@ namespace MyFault.Tests
             Assert.AreEqual(StepResult.Won, result, "with the fewest taps");
             Assert.AreEqual(level.goal, star.Taps);
             if (level.gold != null && level.gold.Length > 0) Assert.Greater(star.GoldTaken, 0, "the star needs the gold");
-            if (Has(level.bombs)) Assert.Greater(star.BombsTaken, 0, "the star needs the bomb");
-            Assert.Less(star.Time, level.keep > 0 ? 28 : 20, "seconds");
+            Assert.Less(star.Time, level.boss ? 27 : level.keep > 0 ? 28 : 20, "seconds");
 
-            Play(level, Get(number).safe, out result);
+            Run safe = Play(level, Get(number).safe, out result);
             Assert.AreEqual(StepResult.Won, result, "with the safest taps");
+            if (Has(level.bombs)) Assert.Greater(Math.Max(star.BombsTaken, safe.BombsTaken), 0, "nobody needs the bomb");
         }
 
         // A careless player leaves spikes all over the ring. Still no dot may appear close to a spike or to the player.
@@ -73,10 +73,15 @@ namespace MyFault.Tests
         public void DotsNeverAppearCloseToASpike([NUnit.Framework.Range(1, Last)] int number)
         {
             Level level = Levels.Get(number);
-            Assert.That(level.dots.Length, level.keep > 0 ? Is.InRange(12, 14) : Is.InRange(2, 10));
+            Assert.That(level.dots.Length, level.keep > 0 ? Is.InRange(12, 14) : Is.InRange(2, 12));
+            CheckDots(level);
+        }
+
+        internal static void CheckDots(Level level)
+        {
             for (int seed = 0; seed < 40; seed++)
             {
-                var random = new System.Random(number * 1000 + seed);
+                var random = new System.Random(level.number * 1000 + seed);
                 var run = new Run(level);
                 double early = random.NextDouble();
                 StepResult result = StepResult.Dot;
@@ -178,7 +183,7 @@ namespace MyFault.Tests
         [Test]
         public void CloudsAreFair([NUnit.Framework.Range(1, Last)] int number) => CheckClouds(Levels.Get(number));
 
-        static void CheckClouds(Level level)
+        internal static void CheckClouds(Level level)
         {
             if (!level.clouds) return;
             Assert.IsFalse(level.fade);

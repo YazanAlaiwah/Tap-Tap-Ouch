@@ -15,6 +15,9 @@ namespace MyFault
         const float ArrowSize = 0.95f;
         const float GapSize = 0.8f, NoClouds = 2.6f;
         const float Radius = 3f;
+
+        // The ring with its spikes reaches this far.
+        const float Reach = 1.3f;
         const int TrailLength = 9;
 
         // The dark side of the number is this far under it.
@@ -304,7 +307,7 @@ namespace MyFault
             flash = Mathf.Max(0, flash - dt / flashTime);
 
             Color? result = state == GameState.Lost ? Palette.Lost : state == GameState.Won ? Palette.Won : null;
-            backdrop.Draw(look.back, result, flash * flashStrength, Radius, Time.deltaTime);
+            backdrop.Draw(look.back, result, flash * flashStrength, Radius * Reach, Time.deltaTime);
             Color ink = state == GameState.Won ? Palette.WonInk : state == GameState.Lost ? Palette.Ink : look.ink;
 
             // The turning screen turns with the time of the run, so it is the same every time.
@@ -337,7 +340,7 @@ namespace MyFault
         // How many dots are left, or how many are done in endless mode. After winning a star or a happy word.
         void DrawMiddle(Run run, GameState state, Color ink)
         {
-            bool won = state == GameState.Won, starWon = won && game.StarPossible;
+            bool won = state == GameState.Won, starWon = won && (game.Daily || game.StarPossible);
             int count = won ? -1 : game.Endless ? run.DotsCollected : run.DotsLeft;
             if (shownNumber != count)
             {
@@ -684,13 +687,15 @@ namespace MyFault
         static Vector3 Place(double angle, float distance) =>
             new Vector3(Mathf.Sin((float)angle), Mathf.Cos((float)angle), 0) * (Radius * distance);
 
-        // Fits the ring on tall phones and wide tablets, and leaves room for text above and below.
+        // Fits the ring on every screen, and leaves room for the texts.
         void FitCamera()
         {
             if (Mathf.Approximately(aspect, view.aspect)) return;
             aspect = view.aspect;
-            float reach = Radius * 1.3f;
-            view.orthographicSize = Mathf.Max(reach / 0.92f / aspect, reach / 0.53f);
+            view.orthographicSize = ScreenFit.HalfHeight(aspect, Radius * Reach);
+            Vector3 place = view.transform.position;
+            place.y = -ScreenFit.Lift(aspect) * view.orthographicSize;
+            view.transform.position = place;
         }
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using Unity.Scripting.LifecycleManagement;
 
 namespace MyFault
@@ -26,5 +27,12 @@ namespace MyFault
 
         /// <summary>Shows the level chooser in the settings.</summary>
         public abstract bool HasTestLevels { get; }
+
+        /// <summary>Where friends find the game. It goes at the end of a shared score. Empty until the game has a page.</summary>
+        public virtual string Link => "";
+
+        /// <summary>Lets the player send a text to friends.</summary>
+        /// <param name="copied">Called if the text was only copied, so that the game can say so.</param>
+        public abstract void Share(string text, Action copied);
     }
 }

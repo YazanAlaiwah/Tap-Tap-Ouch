@@ -12,9 +12,6 @@ namespace MyFault
         // How fast colours change, and how much lighter or darker than the background a picture stays after losing and winning.
         const float ColorSpeed = 22, Contrast = 0.5f;
 
-        // The ring with its spikes needs this much, compared to its radius.
-        const float RingRoom = 1.3f;
-
         const float SwaySpeed = 0.7f;
 
         [SerializeField] Camera view;
@@ -48,7 +45,8 @@ namespace MyFault
 
         /// <param name="result">The colour after losing or winning, or nothing while the level goes on.</param>
         /// <param name="flash">From 0 to 1: how white everything is for a moment.</param>
-        public void Draw(Color own, Color? result, float flash, float radius, float dt)
+        /// <param name="reach">How far the ring with its spikes reaches from the middle.</param>
+        public void Draw(Color own, Color? result, float flash, float reach, float dt)
         {
             clock += dt;
             float change = 1 - Mathf.Exp(-dt * ColorSpeed);
@@ -56,7 +54,8 @@ namespace MyFault
             background = background.a == 0 ? target : Color.Lerp(background, target, change);
             view.backgroundColor = Color.Lerp(background, Palette.Player, flash);
 
-            float half = view.orthographicSize, side = half * view.aspect, room = half - radius * RingRoom;
+            // The ring is not always in the middle of the screen.
+            float half = view.orthographicSize, side = half * view.aspect, bottom = view.transform.position.y - half, top = bottom + 2 * half;
             for (int i = 0; i < layers.Length; i++)
             {
                 LookList.Layer layer = layers[i];
@@ -67,8 +66,8 @@ namespace MyFault
                 Vector2 place = layer.place;
                 if (layer.anchor != LookList.Anchor.Ring)
                 {
-                    float up = place.y * room - half;
-                    place = new Vector2(layer.wide ? place.x : place.x * side, layer.anchor == LookList.Anchor.Ground ? up : -up);
+                    bool ground = layer.anchor == LookList.Anchor.Ground;
+                    place = new Vector2(layer.wide ? place.x : place.x * side, ground ? Mathf.LerpUnclamped(bottom, -reach, place.y) : Mathf.LerpUnclamped(top, reach, place.y));
                 }
                 place.x += layer.sway * Mathf.Sin(clock * SwaySpeed + i * 2);
                 // A wide picture must reach both sides, also when it is not in the middle.
