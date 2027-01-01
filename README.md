@@ -55,11 +55,12 @@ You need the .NET SDK. Run this in the project folder:
 dotnet run -c Release --project Tools/LevelMaker
 ```
 
-It takes more than an hour and a half on a fast computer, so start it and do something else. For every level it tries many ideas, lets a robot play them, and keeps the one that is as hard as we want. It writes `levels.json`, the robot's answers for the tests, and a table of all levels in `Tools/LevelMaker/LEVELS.md`.
+It takes some hours on a fast computer, so start it and do something else. For every level it tries many ideas, lets a robot and twenty bots play them, and keeps the one that is as hard as we want. It writes `levels.json`, the robot's answers for the tests, and a table of all levels in `Tools/LevelMaker/LEVELS.md`.
 
 - What each level has in it and how hard it should be is at the top of `Tools/LevelMaker/Program.cs`.
 - To only look at levels 21 to 40 without saving: `dotnet run -c Release --project Tools/LevelMaker . 21 40`
 - To make only levels 21 and 40 again and keep all others: `dotnet run -c Release --project Tools/LevelMaker . remake 21 40`
+- To make the daily levels again: `dotnet run -c Release --project Tools/LevelMaker . daily`. After the game is out, only add new weeks at the end: `. daily 71` keeps the first 70.
 - When levels change, make `Version` in `Program.cs` one higher. Players then start again at level 1.
 
 ## Test how hard the levels are

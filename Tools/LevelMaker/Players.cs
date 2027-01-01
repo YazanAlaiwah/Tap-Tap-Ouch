@@ -19,7 +19,7 @@ namespace MyFault.Tools
         public const int Count = 20, Tries = 5;
 
         // The same twenty play many times, so that luck doesn't decide. The result is still told as "so many of 20".
-        const int Rounds = 10;
+        public const int Rounds = 10;
 
         // So many of the 20 win: this or more is easy, this or more is medium, and less is hard.
         const int EasyFrom = 16, MediumFrom = 6;
@@ -68,7 +68,13 @@ namespace MyFault.Tools
             /// <summary>How many of 20 win within five tries, and how many at the first try.</summary>
             public double Winners, FirstTry;
 
-            /// <summary>The same for the weakest, the middle and the best players, from 0 to 1.</summary>
+            /// <summary>How many of 20 win so cleanly that they get the star too.</summary>
+            public double Stars;
+
+            /// <summary>How often a gold dot or a bomb really shows up when it should, from 0 to 1.</summary>
+            public double Gold, Bombs;
+
+            /// <summary>The share of winners among the weakest, the middle and the best players, from 0 to 1.</summary>
             public double Beginners, Normal, Good;
 
             public string Name => Math.Round(Winners) >= EasyFrom ? "easy" : Math.Round(Winners) >= MediumFrom ? "medium" : Winners >= 0.5 ? "hard" : "too hard";
@@ -84,9 +90,10 @@ namespace MyFault.Tools
             {
                 Result r = Test(level);
                 results.Add(r);
-                Console.WriteLine($"{level.number,3}  {r.Winners,4:0.0} of 20 win  {r.Name,-8}  first try {r.FirstTry,4:0.0}   beginners {r.Beginners:P0}, normal {r.Normal:P0}, good {r.Good:P0}");
+                Console.WriteLine($"{level.number,3}  {r.Winners,4:0.0} of 20 win  {r.Name,-8}  first try {r.FirstTry,4:0.0}  star {r.Stars,4:0.0}   beginners {r.Beginners:P0}, normal {r.Normal:P0}, good {r.Good:P0}");
             }
             foreach (var group in results.GroupBy(r => r.Name)) Console.WriteLine($"{group.Key}: {group.Count()}");
+            Console.WriteLine($"A player gets about {results.Sum(r => r.Stars) / Count:0} stars in these {results.Count} levels.");
             if (all) File.WriteAllText(Path.Combine(root, "Tools", "LevelMaker", "PLAYERS.md"), Report(results));
             return 0;
         }
@@ -97,15 +104,21 @@ namespace MyFault.Tools
             public Level[] levels;
         }
 
-        public static Result Test(Level level)
+        /// <param name="rounds">How often the 20 play. Few rounds are quick, many are exact.</param>
+        /// <param name="seed">Another number gives other 20 players of the same kind, with another day of luck.</param>
+        public static Result Test(Level level, int rounds = Rounds, int seed = 0)
         {
-            var wonAt = new int[Rounds * Count];
-            Parallel.For(0, wonAt.Length, i => wonAt[i] = PlayLevel(level, new Player(i % Count / (Count - 1.0), i % Count * 7 % Count / (Count - 1.0)), new Random(level.number * 7919 + i)));
+            var wonAt = new int[rounds * Count];
+            var luck = new Luck[wonAt.Length];
+            Parallel.For(0, wonAt.Length, i => wonAt[i] = PlayLevel(level, new Player(i % Count / (Count - 1.0), i % Count * 7 % Count / (Count - 1.0)), new Random(level.number * 7919 + seed * 104729 + i), ref luck[i]));
             return new Result
             {
                 Level = level,
-                Winners = wonAt.Count(at => at > 0) / (double)Rounds,
-                FirstTry = wonAt.Count(at => at == 1) / (double)Rounds,
+                Winners = wonAt.Count(at => at > 0) / (double)rounds,
+                FirstTry = wonAt.Count(at => at == 1) / (double)rounds,
+                Stars = luck.Count(l => l.Star) / (double)rounds,
+                Gold = luck.Sum(l => l.GoldShown) / Math.Max(1.0, luck.Sum(l => l.GoldDue)),
+                Bombs = luck.Sum(l => l.BombShown) / Math.Max(1.0, luck.Sum(l => l.BombDue)),
                 Beginners = Share(0, 6),
                 Normal = Share(6, 14),
                 Good = Share(14, 20)
@@ -118,8 +131,31 @@ namespace MyFault.Tools
             }
         }
 
+        /// <summary>
+        /// A quick look at one idea for a level: about how many of 20 win. It stops as soon as it is sure that this is less than the least or more than the most.
+        /// </summary>
+        public static double Guess(Level level, double least, double most, int seed)
+        {
+            int won = 0, played = 0;
+            Luck luck = default;
+            while (played < Count && won <= most && won + Count - played >= least)
+            {
+                // Weak and good players take turns, so a half finished look is worth something too.
+                int i = played++ * 7 % Count;
+                if (PlayLevel(level, new Player(i / (Count - 1.0), i * 7 % Count / (Count - 1.0)), new Random(level.number * 7919 + seed * 104729 + i), ref luck) > 0) won++;
+            }
+            return won * (double)Count / played;
+        }
+
+        // What one player met on the way.
+        struct Luck
+        {
+            public int GoldDue, GoldShown, BombDue, BombShown;
+            public bool Star;
+        }
+
         // Tells at which try the player wins, or 0.
-        static int PlayLevel(Level level, Player player, Random random)
+        static int PlayLevel(Level level, Player player, Random random, ref Luck luck)
         {
             var known = new bool[level.dots.Length + 1];
             for (int attempt = 1; attempt <= Tries; attempt++)
@@ -129,17 +165,21 @@ namespace MyFault.Tools
                 var run = new Run(level);
                 // Whoever hit such a wall once looks out for it.
                 double care = Math.Min(1, player.Care + 0.2 * (attempt - 1));
-                if (PlayOnce(run, player, error, care, known, random) == StepResult.Won) return attempt;
+                if (PlayOnce(run, player, error, care, known, random, ref luck) == StepResult.Won)
+                {
+                    luck.Star = run.Taps <= level.goal;
+                    return attempt;
+                }
                 for (int dot = 0; dot <= run.DotsCollected && dot < known.Length; dot++)
                     if (random.NextDouble() < player.Memory) known[dot] = true;
             }
             return 0;
         }
 
-        [ThreadStatic] static Run ahead;
+        [ThreadStatic] static Run ahead, walk;
         [ThreadStatic] static double[] scores, smooth;
 
-        static StepResult PlayOnce(Run run, Player player, double error, double care, bool[] known, Random random)
+        static StepResult PlayOnce(Run run, Player player, double error, double care, bool[] known, Random random, ref Luck luck)
         {
             Level level = run.Level;
             // Everything that confuses the eye makes the taps worse.
@@ -169,6 +209,16 @@ namespace MyFault.Tools
                 result = run.Step();
                 if (result != StepResult.Dot) continue;
                 seesNewFrom = run.Steps + react;
+                if (level.gold != null && Array.IndexOf(level.gold, run.DotsCollected) >= 0)
+                {
+                    luck.GoldDue++;
+                    if (run.GoldSpike >= 0) luck.GoldShown++;
+                }
+                if (level.bombs != null && Array.IndexOf(level.bombs, run.DotsCollected) >= 0)
+                {
+                    luck.BombDue++;
+                    if (run.BombLeft > 0) luck.BombShown++;
+                }
                 if (tapAt >= 0 && tapAt - run.Steps > react) tapAt = -1;
                 for (int i = 0; i < run.SpikeCount; i++) unseen[i] = random.NextDouble() < blind;
             }
@@ -183,8 +233,26 @@ namespace MyFault.Tools
             int horizon = (int)(player.Horizon * MyFault.Run.StepsPerSecond), count = horizon / TapGrid;
             scores ??= new double[200];
             int first = Math.Max(0, lastTap + MinStepsBetweenTaps - run.Steps);
-            for (int i = 0; i < count; i++) scores[i] = i * TapGrid < first ? double.MinValue : Imagine(run, i * TapGrid, horizon, care, unseen, known, seesNew);
-            double none = Imagine(run, -1, horizon, care, unseen, known, seesNew), best = none;
+            // Until the tap every picture is the same, so it is only drawn once.
+            if (walk == null || walk.DotSlots != run.DotSlots)
+            {
+                walk = new Run(run.Level);
+                ahead = new Run(run.Level);
+            }
+            walk.CopyFrom(run);
+            var before = new Picture { Run = walk };
+            for (int i = 0; i < count; i++)
+            {
+                while (!before.Done && before.Step < i * TapGrid) Draw(ref before, run, -1, horizon, care, unseen, known, seesNew);
+                if (i * TapGrid < first) scores[i] = double.MinValue;
+                else if (before.Done) scores[i] = before.Score;
+                else
+                {
+                    ahead.CopyFrom(walk);
+                    scores[i] = Finish(new Picture { Run = ahead, Step = before.Step, LastTap = before.LastTap, Score = before.Score }, run, i * TapGrid, horizon, care, unseen, known, seesNew);
+                }
+            }
+            double best = Finish(before, run, -1, horizon, care, unseen, known, seesNew);
             int reach = Math.Max(1, (int)Math.Round(error * 1.5 / 1000 * MyFault.Run.StepsPerSecond / TapGrid)), tap = -1, last = -1;
             smooth ??= new double[200];
             for (int i = 0; i < count; i++)
@@ -210,44 +278,70 @@ namespace MyFault.Tools
             return (tap + (int)((last - tap) * player.Habit)) * TapGrid;
         }
 
-        // How good the near future looks with a tap after so many steps, or with none. Later taps in this picture follow a simple rule.
-        static double Imagine(Run run, int tapAfter, int horizon, double care, bool[] unseen, bool[] known, bool seesNew)
+        // The near future as a player imagines it.
+        struct Picture
         {
-            ahead ??= new Run(run.Level);
-            if (ahead.DotSlots != run.DotSlots) ahead = new Run(run.Level);
-            ahead.CopyFrom(run);
-            int start = run.Steps, dots = run.DotsCollected, taps = run.Taps, golds = run.GoldTaken, bombs = run.BombsTaken, lastTap = -100;
-            double score = 0;
-            for (int step = 0; step < horizon; step++)
+            public Run Run;
+            public int Step, LastTap;
+            public double Score;
+            public bool Done;
+        }
+
+        // How good the near future looks with a tap after so many steps, or with none (-1). Later taps in this picture follow a simple rule.
+        static double Finish(Picture picture, Run now, int tapAfter, int horizon, double care, bool[] unseen, bool[] known, bool seesNew)
+        {
+            while (!picture.Done) Draw(ref picture, now, tapAfter, horizon, care, unseen, known, seesNew);
+            return picture.Score;
+        }
+
+        // One step further into the future.
+        static void Draw(ref Picture picture, Run now, int tapAfter, int horizon, double care, bool[] unseen, bool[] known, bool seesNew)
+        {
+            Run run = picture.Run;
+            int step = picture.Step++;
+            if (step == tapAfter || step > tapAfter && tapAfter >= 0 && step - Math.Max(picture.LastTap, tapAfter) >= 24 && Wants(run, unseen))
             {
-                if (step == tapAfter || step > tapAfter && tapAfter >= 0 && step - Math.Max(lastTap, tapAfter) >= 24 && Wants(ahead, unseen))
-                {
-                    ahead.Tap();
-                    lastTap = step;
-                    score -= care * Wall(ahead);
-                }
-                StepResult result = ahead.Step();
-                if (result == StepResult.Lost)
-                {
-                    // A spike that was not noticed is a surprise later, not a worry now.
-                    if (ahead.HitSpike >= 0 && ahead.HitSpike < unseen.Length && unseen[ahead.HitSpike]) break;
-                    // Losing is worse than any bad place for a spike. But after more taps than this one there may still be a better way.
-                    return score - (ahead.Taps - taps > 1 ? 8 : 30) * (1 - step / (3.0 * horizon));
-                }
-                if (result == StepResult.Won) return score + 12 - 2.0 * step / horizon;
-                if (result != StepResult.Dot || !seesNew) continue;
-                score += 3 - 1.5 * step / horizon;
-                // What comes after this dot is only known from an earlier try.
-                if (ahead.DotSlots == 1 && !known[Math.Min(ahead.DotsCollected, known.Length - 1)]) break;
+                run.Tap();
+                picture.LastTap = step;
+                picture.Score -= care * Wall(run);
             }
-            if (seesNew) score += (ahead.GoldTaken - golds) * 1.5 + (ahead.BombsTaken - bombs) * 2;
-            score -= (ahead.Taps - taps) * 0.25;
+            StepResult result = run.Step();
+            if (result == StepResult.Lost)
+            {
+                picture.Done = true;
+                // A spike that was not noticed is a surprise later, not a worry now.
+                if (run.HitSpike >= 0 && run.HitSpike < unseen.Length && unseen[run.HitSpike]) picture.Score += End(run, now, unseen, seesNew);
+                // Losing is worse than any bad place for a spike. But after more taps than this one there may still be a better way.
+                else picture.Score -= (run.Taps - now.Taps > 1 ? 8 : 30) * (1 - step / (3.0 * horizon));
+                return;
+            }
+            if (result == StepResult.Won)
+            {
+                picture.Done = true;
+                picture.Score += 12 - 2.0 * step / horizon;
+                return;
+            }
+            picture.Done = step + 1 >= horizon;
+            if (result == StepResult.Dot && seesNew)
+            {
+                picture.Score += 3 - 1.5 * step / horizon;
+                // What comes after this dot is only known from an earlier try.
+                if (run.DotSlots == 1 && !known[Math.Min(run.DotsCollected, known.Length - 1)]) picture.Done = true;
+            }
+            if (picture.Done) picture.Score += End(run, now, unseen, seesNew);
+        }
+
+        // How the end of the picture looks: what was collected, how many taps it took, and how much room is left.
+        static double End(Run run, Run now, bool[] unseen, bool seesNew)
+        {
+            double score = seesNew ? (run.GoldTaken - now.GoldTaken) * 1.5 + (run.BombsTaken - now.BombsTaken) * 2 : 0;
+            score -= (run.Taps - now.Taps) * 0.25;
             // A spike close in front at the end of the picture is bad news.
             double room = 1.2;
-            for (int i = 0; i < ahead.SpikeCount; i++)
+            for (int i = 0; i < run.SpikeCount; i++)
             {
-                Spike spike = ahead.GetSpike(i);
-                if (spike.side == ahead.Side && !spike.gone && !unseen[i]) room = Math.Min(room, MyFault.Run.Ahead(ahead.Angle, spike.angle, ahead.Direction));
+                Spike spike = run.GetSpike(i);
+                if (spike.side == run.Side && !spike.gone && !unseen[i]) room = Math.Min(room, MyFault.Run.Ahead(run.Angle, spike.angle, run.Direction));
             }
             return score - (1.2 - room) * 1.2;
         }
@@ -285,9 +379,9 @@ namespace MyFault.Tools
             text.Append($"- **Easy:** {EasyFrom} to {Count} of them win\n- **Medium:** {MediumFrom} to {EasyFrom - 1} win\n- **Hard:** 1 to {MediumFrom - 1} win\n- **Too hard:** nobody wins\n\nThe players are programs. They are made like people as well as we could, but only real people can prove it.\n");
             for (int i = 0; i < results.Count; i++)
             {
-                if (i % 10 == 0) text.Append($"\n## Wave {i / 10 + 1}\n\n| Level | Of 20 win | That is | At the first try | Beginners | Normal | Good |\n|---|---|---|---|---|---|---|\n");
+                if (i % 10 == 0) text.Append($"\n## Wave {i / 10 + 1}\n\n| Level | Of 20 win | That is | At the first try | With the star | Beginners | Normal | Good |\n|---|---|---|---|---|---|---|---|\n");
                 Result r = results[i];
-                text.Append($"| {r.Level.number} | {r.Winners:0} | {r.Name} | {r.FirstTry:0} | {r.Beginners:P0} | {r.Normal:P0} | {r.Good:P0} |\n");
+                text.Append($"| {r.Level.number} | {r.Winners:0} | {r.Name} | {r.FirstTry:0} | {r.Stars:0} | {r.Beginners:P0} | {r.Normal:P0} | {r.Good:P0} |\n");
             }
             return text.ToString();
         }
