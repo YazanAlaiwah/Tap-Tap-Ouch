@@ -80,6 +80,7 @@ namespace MyFault
             vibration.onClick.AddListener(SwitchVibration);
             language.onClick.AddListener(() => ShowLanguages(true));
             languageBack.onClick.AddListener(() => ShowLanguages(false));
+            if (!Site.Now.Vibrates) HideVibration();
             // Writes the texts behind the language screen again.
             Words.Changed += LoadLatest;
         }
@@ -232,7 +233,15 @@ namespace MyFault
             else if (settingsPanel.activeSelf) ShowSettings(false);
             else if (ballsScreen.gameObject.activeSelf) ShowBalls(false);
             else if (!panel.activeSelf) Open();
-            else Application.Quit();
+            else if (Site.Now.CanClose) Application.Quit();
+        }
+
+        // Its row goes away, and the language moves up into the gap.
+        void HideVibration()
+        {
+            var row = (RectTransform)vibrationName.transform.parent;
+            row.gameObject.SetActive(false);
+            ((RectTransform)languageName.transform.parent).anchoredPosition = row.anchoredPosition;
         }
 
         void MoveRunner(float dt)

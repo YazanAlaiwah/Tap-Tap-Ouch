@@ -19344,6 +19344,7 @@ GameObject:
   - component: {fileID: 1606162054}
   - component: {fileID: 1606162053}
   - component: {fileID: 1606162052}
+  - component: {fileID: 1606162058}
   m_Layer: 0
   m_Name: Canvas
   m_TagString: Untagged
@@ -19566,6 +19567,18 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 0}
+--- !u!114 &1606162058
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1606162051}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6517cbfd730a35b42b73715c28fe7b9a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MyFault.Game::MyFault.ScreenFit
 --- !u!1 &1619790904
 GameObject:
   m_ObjectHideFlags: 0

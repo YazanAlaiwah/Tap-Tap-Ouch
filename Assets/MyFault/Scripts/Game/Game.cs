@@ -68,8 +68,8 @@ namespace MyFault
 
         void Awake()
         {
-            // Smooth on fast screens without asking old phones for more than they can do.
-            Application.targetFrameRate = Mathf.Clamp(Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value), 60, 120);
+            // Smooth on fast screens without asking old phones for more than they can do. A browser knows best by itself.
+            Application.targetFrameRate = Site.Now.InBrowser ? -1 : Mathf.Clamp(Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value), 60, 120);
         }
 
         void Update()
@@ -81,8 +81,18 @@ namespace MyFault
 
         void OnApplicationPause(bool paused)
         {
-            // Coming back in the middle of a run would be an unfair loss, so the run waits for a tap.
-            if (!paused || State != GameState.Playing) return;
+            if (paused) WaitForTap();
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused && Site.Now.InBrowser) WaitForTap();
+        }
+
+        // Coming back in the middle of a run would be an unfair loss, so the run waits for a tap.
+        void WaitForTap()
+        {
+            if (State != GameState.Playing) return;
             SaveEndless();
             SetState(GameState.Ready);
         }

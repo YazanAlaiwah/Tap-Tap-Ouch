@@ -33,6 +33,17 @@ In Unity: **File > Build Profiles > Android > Build**. It makes an APK file that
 
 The app is signed with Unity's test key. That is fine for friends, but not for Google Play.
 
+## Make the web version
+
+There is one project for all web sites. Each site has a small file in `Assets/MyFault/Scripts/Game/Sites` and a build profile in `Assets/Settings/Build Profiles`. For now there is only itch.io.
+
+1. Install **Web Build Support** for this Unity version with Unity Hub.
+2. In Unity: **Tap Tap Ouch > Build for itch.io**. The first time takes about 20 minutes. It makes the folder `Builds/itch` and a ZIP to upload next to it.
+3. To try it here, run `node Tools/WebTest/server.js` in the project folder and open http://localhost:8123. A browser can't start the game straight from the folder.
+4. Afterwards choose Android again in **File > Build Profiles**.
+
+The web version has no vibration, no level chooser and no way to close the game. In a wide window the ring and the texts stay in the middle.
+
 ## Where things are
 
 | Folder | What is inside |
@@ -42,9 +53,11 @@ The app is signed with Unity's test key. That is fine for friends, but not for G
 | `Assets/MyFault/Resources/levels.json` | The levels. Made by the level maker, so don't change it by hand. |
 | `Assets/MyFault/Resources/texts.json` | Every text in all languages. |
 | `Assets/MyFault/Art`, `Sounds`, `Fonts` | Pictures, sounds and fonts. `Balls.asset` and `Looks.asset` are the lists of balls and looks. |
+| `Assets/WebGLTemplates/TapTapOuch` | The web page around the game, with the loading bar. |
 | `Assets/MyFault/Tests` | Tests for the rules, the levels, the looks and the texts. |
 | `Tools/LevelMaker` | Makes the levels and plays them with a robot. |
 | `Tools/MusicMaker` | Makes the music. |
+| `Tools/WebTest` | A small server to try the web version on this computer. |
 | `Builds` | The finished apps. Not saved in git. |
 
 ## Make the levels again

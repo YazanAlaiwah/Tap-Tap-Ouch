@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <link rel="icon" href="icon.png">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #FFE48F; }
+    #game { display: block; width: 100%; height: 100%; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; background: #FFE48F; }
+    #loading img { width: min(34vmin, 180px); border-radius: 22%; }
+    #bar { width: min(60vmin, 320px); height: 18px; border-radius: 9px; background: rgba(28, 23, 23, .15); overflow: hidden; }
+    #part { width: 0; height: 100%; border-radius: 9px; background: #1C1717; transition: width .2s; }
+    #problem { display: none; max-width: 80vw; font: 18px/1.4 sans-serif; color: #1C1717; text-align: center; }
+  </style>
+</head>
+<body>
+  <canvas id="game" tabindex="-1" aria-label="{{{ PRODUCT_NAME }}}"></canvas>
+  <div id="loading">
+    <img src="icon.png" alt="">
+    <div id="bar" role="progressbar" aria-label="Loading"><div id="part"></div></div>
+    <div id="problem" role="alert"></div>
+  </div>
+  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script>
+    const game = document.getElementById("game"), loading = document.getElementById("loading"), problem = document.getElementById("problem");
+
+    function fail(text) {
+      loading.style.display = "flex";
+      document.getElementById("bar").style.display = "none";
+      problem.textContent = text;
+      problem.style.display = "block";
+    }
+
+    createUnityInstance(game, {
+      dataUrl: "Build/{{{ DATA_FILENAME }}}",
+      frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+      codeUrl: "Build/{{{ CODE_FILENAME }}}",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      // Sharp on good screens, but not more work than a weak phone can do.
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+      showBanner: (text, type) => { if (type === "error") fail("The game could not start. Please load the page again."); console.log(type + ": " + text); }
+    }, part => { document.getElementById("part").style.width = part * 100 + "%"; }).then(unity => {
+      loading.style.display = "none";
+      // The space bar should work at once, without a click on the game first.
+      game.focus();
+
+      // The music must not go on while the player looks at another tab.
+      document.addEventListener("visibilitychange", () => {
+        const sound = unity.Module.WEBAudio && unity.Module.WEBAudio.audioContext;
+        if (!sound) return;
+        if (document.hidden) sound.suspend(); else sound.resume();
+      });
+    }).catch(error => {
+      console.error(error);
+      fail("The game could not start. Try another browser, or a newer version of this one.");
+    });
+  </script>
+</body>
+</html>

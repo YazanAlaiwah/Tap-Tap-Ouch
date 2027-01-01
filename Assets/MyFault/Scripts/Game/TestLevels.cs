@@ -6,7 +6,7 @@ namespace MyFault
 {
     /// <summary>
     /// Only for testing: jumps to any level from the settings screen.
-    /// Before the release, delete the "Test Levels" object from the scene, this file, Home.GoTo and Progress.SetLatest.
+    /// Before the release, delete the "Test Levels" object from the scene, this file, Site.HasTestLevels, Home.GoTo and Progress.SetLatest.
     /// </summary>
     public sealed class TestLevels : MonoBehaviour
     {
@@ -19,6 +19,7 @@ namespace MyFault
 
         void Awake()
         {
+            if (!Site.Now.HasTestLevels) gameObject.SetActive(false);
             for (int i = 0; i < buttons.Length; i++)
             {
                 int step = steps[i];
