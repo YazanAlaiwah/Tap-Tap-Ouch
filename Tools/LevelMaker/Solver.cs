@@ -180,45 +180,16 @@ namespace TapTapOuch.Tools
             return chance;
         }
 
-        /// <summary>
-        /// Plays like someone without a plan: jumps for the next dot and away from spikes, sometimes early and sometimes late.
-        /// Tells how often this player wins, and how often a gold dot or a bomb really shows up when it should.
-        /// Those are 0 if this player never gets that far.
-        /// </summary>
-        public static (double Wins, double Gold, double Bomb) PlayWithoutPlan(Level level, int tries, int seed)
-        {
-            int goldDue = 0, goldShown = 0, bombDue = 0, bombShown = 0, won = 0;
-            for (int t = 0; t < tries; t++)
-            {
-                StepResult end = Improvise(new Run(level), 40, seed + t, run =>
-                {
-                    if (level.gold != null && Array.IndexOf(level.gold, run.DotsCollected) >= 0)
-                    {
-                        goldDue++;
-                        if (run.GoldSpike >= 0) goldShown++;
-                    }
-                    if (level.bombs != null && Array.IndexOf(level.bombs, run.DotsCollected) >= 0)
-                    {
-                        bombDue++;
-                        if (run.BombLeft > 0) bombShown++;
-                    }
-                });
-                if (end == StepResult.Won) won++;
-            }
-            return (won / (double)tries, Share(goldShown, goldDue), Share(bombShown, bombDue));
-
-            double Share(int shown, int due) => due < tries / 4 ? 0 : shown / (double)due;
-        }
-
-        /// <summary>One game of endless mode by the same player: how many dots, and how many seconds.</summary>
+        /// <summary>One game of endless mode by someone without a plan: how many dots, and how many seconds.</summary>
         public static (int Dots, double Seconds) PlayEndless(int seed)
         {
             var run = new Run(Endless.Stage(0, seed));
-            Improvise(run, 600, seed, null);
+            Improvise(run, 600, seed);
             return (run.DotsCollected, run.Time);
         }
 
-        static StepResult Improvise(Run run, double seconds, int seed, Action<Run> onDot)
+        // Jumps for the next dot and away from spikes, sometimes early and sometimes late.
+        static void Improvise(Run run, double seconds, int seed)
         {
             var random = new Random(seed);
             double early = 0.6, dodge = 0.35;
@@ -237,11 +208,8 @@ namespace TapTapOuch.Tools
                     dodge = 0.16 + random.NextDouble() * 0.6;
                 }
                 result = run.Step();
-                if (result != StepResult.Dot) continue;
-                early = 0.2 + random.NextDouble() * 1.2;
-                onDot?.Invoke(run);
+                if (result == StepResult.Dot) early = 0.2 + random.NextDouble() * 1.2;
             }
-            return result;
         }
 
         static bool SpikeAhead(Run run, double within)
