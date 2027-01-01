@@ -14,6 +14,7 @@ namespace MyFault.Tools
     /// Run from the project folder:  dotnet run -c Release --project Tools/LevelMaker
     /// With a folder and two numbers, for example ". 21 40", it only tries levels 21 to 40 and saves nothing.
     /// With a folder, "remake" and some numbers, for example ". remake 21 40", it makes only levels 21 and 40 again and leaves the others as they are.
+    /// With a folder and "players" twenty different players try every level, and PLAYERS.md tells how many of them win. Two numbers after it choose the levels.
     /// With a folder and "endless" it lets the robot play endless mode and tells how far it gets.
     /// </summary>
     static class Program
@@ -147,6 +148,7 @@ namespace MyFault.Tools
             }
 
             if (args.Length > 1 && args[1] == "endless") return TryEndless();
+            if (args.Length > 1 && args[1] == "players") return Players.Run(root, args.Length > 2 ? int.Parse(args[2]) : 1, args.Length > 2 ? int.Parse(args[args.Length - 1]) : Waves * WaveSize);
 
             if (args.Length > 1 && args[1] == "remake")
             {

@@ -62,6 +62,18 @@ It takes more than an hour and a half on a fast computer, so start it and do som
 - To make only levels 21 and 40 again and keep all others: `dotnet run -c Release --project Tools/LevelMaker . remake 21 40`
 - When levels change, make `Version` in `Program.cs` one higher. Players then start again at level 1.
 
+## Test how hard the levels are
+
+Twenty different bots, from beginners to really good players, get five tries at every level:
+
+```
+dotnet run -c Release --project Tools/LevelMaker . players
+```
+
+It takes about 15 minutes and writes the table `Tools/LevelMaker/PLAYERS.md`. Two numbers at the end test only those levels: `. players 21 40`. If 16 or more of the 20 win, a level is easy, from 6 it is medium, and below that it is hard.
+
+The bots see only what is on the screen, react late, tap a bit too early or too late, and learn from their tries. They are still only bots, so let real people play too.
+
 ## Run the tests
 
 In Unity: **Window > General > Test Runner > EditMode > Run All**.

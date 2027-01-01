@@ -24,6 +24,10 @@ After a hard level something easy comes, so it never feels hopeless. How often a
 | The hard ones of each wave | 6-8 |
 | Bosses | about 10 |
 
+**What the 20 bots say (`PLAYERS.md`):** the levels are much easier than this plan. 182 are easy, 17 are medium and only one is hard, and even the last boss is easy. The robot in `Solver.cs` plays one fixed plan with a shaky hand, but real players change their plan on the way. So its "win chance" makes a level look harder than it is. The next levels should be chosen with the bots.
+
+What makes a level harder for the bots: more blue dots and more waiting spikes. More speed alone changes little.
+
 ## Something new
 
 | Levels | New |
