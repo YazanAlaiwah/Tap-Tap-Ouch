@@ -300,4 +300,4 @@ Made by the level maker. "Win chance" is the robot's guess for a player who know
 | 197 | 13 | 2 | 2.00 | turning screen, crawling spike, long, 5 spikes stay | 12 | 21.7 | 51 % | 23 % |
 | 198 | 9 | 2 | 2.50 | two dots, flip, hurry 9 s, turn | 4 | 6.7 | 39 % | 12 % |
 | 199 | 6 | 3 | 1.89 | two fast roads, running dots, two crawling spikes, flip, 2 bombs | 6 | 13.3 | 34 % | 19 % |
-| 200 | 10 | 3 | 2.00 | boss, turning screen, running dots, two crawling spikes, flip, 2 bombs, gold, slow-fast | 8 | 16.8 | 57 % | 10 % |
+| 200 | 8 | 2 | 2.00 | boss, turning screen, running dots, two crawling spikes, flip, 2 bombs, gold, slow-fast | 7 | 13.8 | 34 % | 5 % |

@@ -114,7 +114,7 @@ namespace MyFault.Tools
             "RPG KV OHM CSV YTP FLG NXV WKPH OMVX S " +
             "TX LP ZKG FSM CPG YHV OWT NMPX TSKV - " +
             "SG OVG HPX FYR CTMX LSK NTV ZYM OWMH RG " +
-            "WG KX HPS FTVG CMPX YLH NOK HTPV 3WMYVX 3YMGSOVXB").Split(' ');
+            "WG KX HPS FTVG CMPX YLH NOK HTPV 3WMYVX YMGSOVXB").Split(' ');
 
         // The levels that show something for the first time. Flip and hurry get a second one. Someone who doesn't know the level yet has a real chance there.
         static readonly int[] Intros = { 5, 7, 9, 11, 12, 13, 15, 17, 21, 31, 41, 51, 52, 61, 101, 111, 121, 131, 141, 151 };

@@ -168,7 +168,7 @@ namespace MyFault.Tests
         public void TheBossHasEverything([Values(100, 200)] int number)
         {
             Level boss = Levels.Get(number);
-            Assert.AreEqual(3, boss.spikes.Length);
+            Assert.AreEqual(number == Last ? 2 : 3, boss.spikes.Length, "two crawling ones are enough");
             Assert.GreaterOrEqual(boss.dots.Length, 8);
             Assert.IsTrue(boss.move > 0 && boss.pulse > 0 && Has(boss.gold) && boss.flip && Has(boss.bombs) && boss.crawl != 0);
             if (number == Last) Assert.IsTrue(boss.spin != 0 && boss.crawlers == 2);
