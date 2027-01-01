@@ -453,6 +453,50 @@ namespace MyFault.Tests
         }
 
         [Test]
+        public void TwoSpikesCanCrawl()
+        {
+            Level level = WithCrawler(0.3f);
+            level.crawlers = 2;
+            var run = new Run(level);
+            RunFor(run, 0.5);
+            Assert.AreEqual(Run.ToRadians(180) + 0.15, run.GetSpike(0).angle, 0.01);
+            Assert.AreEqual(Run.ToRadians(300) - 0.15, run.GetSpike(1).angle, 0.01);
+        }
+
+        // In a long level only the newest spikes stay, and those that waited there from the start.
+        [Test]
+        public void OldSpikesGoAwayInALongLevel()
+        {
+            Level level = Simple(new Spot(350, 1), new Spot(40, 1));
+            level.spikes = new[] { new Spot(345, -1) };
+            level.keep = 3;
+            var run = new Run(level);
+            for (int tap = 1; tap <= 6; tap++)
+            {
+                RunFor(run, 0.2);
+                run.Tap();
+                Assert.AreEqual(tap > 3, run.DroppedSpike >= 0);
+                int own = 0;
+                for (int i = 0; i < run.SpikeCount; i++)
+                    if (run.GetSpike(i).own && !run.GetSpike(i).gone) own++;
+                Assert.AreEqual(System.Math.Min(tap, 3), own);
+            }
+            Assert.IsFalse(run.GetSpike(0).gone);
+        }
+
+        [Test]
+        public void EveryDayBringsAnotherBall()
+        {
+            int today = Gift.Day(new System.DateTime(2027, 1, 1, 0, 5, 0));
+            Assert.AreEqual(today, Gift.Day(new System.DateTime(2027, 1, 1, 23, 55, 0)));
+            Assert.AreEqual(today + 1, Gift.Day(new System.DateTime(2027, 1, 2, 0, 5, 0)));
+            var closed = new[] { 4, 7, 9 };
+            CollectionAssert.AreEquivalent(closed, new[] { Gift.Pick(today, closed), Gift.Pick(today + 1, closed), Gift.Pick(today + 2, closed) });
+            CollectionAssert.Contains(closed, Gift.Pick(-5, closed), "a phone with a wrong clock");
+            Assert.AreEqual(-1, Gift.Pick(today, new int[0]));
+        }
+
+        [Test]
         public void CrawlingSpikeHurts()
         {
             Level level = WithCrawler(-0.3f, 1);

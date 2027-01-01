@@ -9,7 +9,7 @@ namespace MyFault
     public static partial class Levels
     {
         /// <summary>After this many levels the game looks different.</summary>
-        public const int PerWorld = 6;
+        public const int PerWorld = 10;
 
         /// <summary>A boss level doesn't look like the other levels around it.</summary>
         public const int BossWorld = 0;

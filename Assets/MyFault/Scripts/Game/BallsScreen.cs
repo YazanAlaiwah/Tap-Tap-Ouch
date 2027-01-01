@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace MyFault
 {
-    /// <summary>All the balls. The player chooses one here, and sees how many stars the next one needs.</summary>
+    /// <summary>All the balls. The player chooses one here, and sees how to get the others: with stars, from a boss, or for one day as a present.</summary>
     public sealed class BallsScreen : MonoBehaviour
     {
         [SerializeField] Sounds sounds;
@@ -25,6 +25,9 @@ namespace MyFault
         [SerializeField] TMP_Text[] prices;
         [SerializeField] Image[] priceStars;
 
+        [Tooltip("For a word instead of a price.")]
+        [SerializeField] TMP_Text[] notes;
+
         Color color;
         float age;
 
@@ -42,7 +45,8 @@ namespace MyFault
         {
             color = world;
             gameObject.SetActive(true);
-            Progress.SeeBalls(balls.OpenWith(Progress.Stars));
+            Progress.SeeBalls(balls.OpenCount);
+            if (Gift.Today(balls) >= 0) Progress.SeeGift();
             Paint();
         }
 
@@ -58,6 +62,19 @@ namespace MyFault
             sounds.Button();
             if (!balls.IsOpen(index))
             {
+                if (index == Gift.Today(balls))
+                {
+                    Progress.UseGift();
+                    Paint();
+                    return;
+                }
+
+                if (balls.Get(index).boss > 0)
+                {
+                    bigName.text = Words.Get("BEAT THE BOSS OF LEVEL {0}", balls.Get(index).boss);
+                    return;
+                }
+
                 int missing = balls.Get(index).stars - Progress.Stars;
                 bigName.text = missing == 1 ? Words.Get("1 MORE STAR") : Words.Get("{0} MORE STARS", missing);
                 return;
@@ -72,18 +89,25 @@ namespace MyFault
             title.color = stars.color = starIcon.color = bigName.color = color;
             stars.text = $"{Progress.Stars} / {Levels.Count}";
             bigBall.sprite = balls.Chosen.sprite;
-            bigName.text = Words.Upper(Words.Get(balls.Chosen.name));
+            int gift = Gift.Today(balls), chosen = balls.ChosenIndex;
+            string chosenName = Words.Upper(Words.Get(balls.Chosen.name));
+            bigName.text = chosen == gift ? Words.Get("{0}: ONLY TODAY", chosenName) : chosenName;
             for (int i = 0; i < buttons.Length; i++)
             {
                 bool open = balls.IsOpen(i);
                 pictures[i].sprite = balls.Get(i).sprite;
-                pictures[i].color = Palette.Fade(Color.white, open ? 1 : 0.25f);
+                int boss = balls.Get(i).boss;
+                pictures[i].color = Palette.Fade(Color.white, open || i == gift ? 1 : 0.25f);
                 marks[i].color = color;
-                marks[i].enabled = i == balls.ChosenIndex;
+                marks[i].enabled = i == chosen;
                 prices[i].text = balls.Get(i).stars.ToString();
                 prices[i].color = priceStars[i].color = Palette.Off;
-                prices[i].gameObject.SetActive(!open);
-                priceStars[i].gameObject.SetActive(!open);
+                bool price = !open && i != gift && boss == 0;
+                prices[i].gameObject.SetActive(price);
+                priceStars[i].gameObject.SetActive(price);
+                notes[i].gameObject.SetActive(!open && !price);
+                notes[i].text = i == gift ? Words.Get("GIFT") : Words.Get("LEVEL {0}", boss);
+                notes[i].color = i == gift ? color : Palette.Off;
             }
         }
     }

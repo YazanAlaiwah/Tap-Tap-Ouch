@@ -17,6 +17,9 @@ namespace MyFault
         public static readonly Color Off = Hex(0x94866A);
         public static readonly Color Star = Hex(0xFFD91A);
 
+        /// <summary>A black bomb would be lost in a dark world.</summary>
+        public static readonly Color NightBomb = Hex(0x7A7FB8);
+
         static readonly Color[] Paper = { Player, Hex(0xFFCB2E), Hex(0x7CE3B1), Hex(0x84D2FF), Hex(0xFF9A3D), Hex(0xFF9EC4) };
 
         /// <summary>The paper bits that fly around after winning.</summary>

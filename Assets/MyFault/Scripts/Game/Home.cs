@@ -20,6 +20,7 @@ namespace MyFault
 
         [Header("Main screen")]
         [SerializeField] GameObject panel;
+        [SerializeField] TMP_Text title;
         [Tooltip("As wide as the middle of the line.")]
         [SerializeField] RectTransform ring;
         [SerializeField] Image ringPicture;
@@ -40,7 +41,7 @@ namespace MyFault
         [SerializeField] TMP_Text ballsLabel;
         [SerializeField] Button ballsBack;
 
-        [Tooltip("Shown when there is a new ball that the player hasn't seen yet.")]
+        [Tooltip("Shown when there is a new ball or a present that the player hasn't seen yet.")]
         [SerializeField] GameObject newBall;
 
         [Header("Settings")]
@@ -125,11 +126,13 @@ namespace MyFault
         {
             game.Load(Progress.Latest);
             LookList.Look look = Look;
-            Color color = look.back;
+            Color color = look.OnDark;
             ringPicture.sprite = look.ring;
-            ringPicture.color = look.plain ? Palette.Ink : Color.white;
+            ringPicture.color = look.plain ? look.ink : Color.white;
             ringPicture.rectTransform.sizeDelta = look.ring.bounds.size * (ring.rect.width / RingSize);
-            playLabel.color = endlessLabel.color = ballsLabel.color = settingsLabel.color = color;
+            title.color = level.color = look.ink;
+            play.image.color = endless.image.color = balls.image.color = settings.image.color = look.ink;
+            playLabel.color = endlessLabel.color = ballsLabel.color = settingsLabel.color = look.back;
             settingsTitle.color = soundName.color = musicName.color = vibrationName.color = languageName.color = color;
             back.image.color = ballsBack.image.color = language.image.color = languageBack.image.color = color;
             level.text = Words.Get(Levels.Get(Progress.Latest).boss ? "BOSS LEVEL {0}" : "LEVEL {0}", Progress.Latest);
@@ -139,13 +142,15 @@ namespace MyFault
 
         LookList.Look Look => looks.Of(Levels.WorldOf(Progress.Latest));
 
-        /// <summary>The colour of the world where the player is.</summary>
-        public Color Color => Look.back;
+        /// <summary>The colour of the world where the player is, for the dark screens.</summary>
+        public Color Color => Look.OnDark;
 
         void ShowBall()
         {
             runnerBall.sprite = ballList.Chosen.sprite;
-            newBall.SetActive(ballList.OpenWith(Progress.Stars) > Progress.BallsSeen);
+            bool gift = Gift.Today(ballList) >= 0 && !Progress.GiftSeen;
+            newBall.SetActive(gift || ballList.OpenCount > Progress.BallsSeen);
+            ballsLabel.text = Words.Get(gift ? "GIFT" : "BALLS");
         }
 
         void Play()

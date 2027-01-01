@@ -26,7 +26,7 @@ namespace MyFault
         /// <summary>A new spike is harmless until the player has moved away from it.</summary>
         public bool armed;
 
-        /// <summary>Taken away by a gold dot, or too old in endless mode. It can't hurt any more.</summary>
+        /// <summary>Taken away by a gold dot, or too old. It can't hurt any more.</summary>
         public bool gone;
 
         /// <summary>Which tap left it, counted from 1. 0 for spikes that were already there.</summary>
@@ -200,7 +200,7 @@ namespace MyFault
         /// <summary>The spike that the last tap left, or -1.</summary>
         public int NewSpike { get; private set; }
 
-        /// <summary>In endless mode: the old spike that went away because of the last tap, or -1.</summary>
+        /// <summary>The old spike that went away because of the last tap, or -1. Only where the player keeps a few spikes.</summary>
         public int DroppedSpike { get; private set; }
 
         /// <summary>The spike that the last tap only just got away from, or -1. It changes nothing in the rules.</summary>
@@ -300,7 +300,7 @@ namespace MyFault
             {
                 foreach (Spot spot in level.spikes)
                     spikes[SpikeCount++] = new Spike { angle = ToRadians(spot.deg), side = spot.side, armed = true };
-                if (SpikeCount > 0) spikes[0].crawl = Math.Sign(level.crawl);
+                for (int i = 0; i < Math.Min(SpikeCount, Math.Max(1, level.crawlers)); i++) spikes[i].crawl = (i % 2 == 0 ? 1 : -1) * Math.Sign(level.crawl);
             }
 
             LastDot = default;
@@ -324,20 +324,20 @@ namespace MyFault
             Taps++;
             NewSpike = AddSpike(new Spike { angle = Angle, side = Side, own = true, tap = Taps });
             Side = -Side;
-            DroppedSpike = level.endless ? DropOldest() : -1;
+            DroppedSpike = level.keep > 0 ? DropOldest() : -1;
         }
 
         // Tells which place the spike got, or -1 if there are already too many.
         int AddSpike(Spike spike)
         {
-            int place = level.endless ? FreePlace() : SpikeCount;
+            int place = level.keep > 0 ? FreePlace() : SpikeCount;
             if (place == MaxSpikes) return -1;
             spikes[place] = spike;
             SpikeCount = Math.Max(SpikeCount, place + 1);
             return place;
         }
 
-        // Endless mode has no last tap, so a new spike takes the place of one that is gone.
+        // Where old spikes go away there can be very many taps, so a new spike takes the place of one that is gone.
         int FreePlace()
         {
             for (int i = 0; i < SpikeCount; i++)
@@ -497,7 +497,7 @@ namespace MyFault
                 }
             }
 
-            if (!level.endless) return;
+            if (level.keep == 0) return;
             while (DropOldest() >= 0) { }
         }
 

@@ -44,6 +44,10 @@ namespace MyFault
             public string name;
             public Color back;
 
+            [Tooltip("The colour of texts, buttons and flat spikes. Dark by day and light at night.")]
+            public Color ink;
+            public bool night;
+
             [Tooltip("The ring and the spikes are plain white pictures in the colour of the ink.")]
             public bool plain;
             public Sprite ring;
@@ -63,6 +67,9 @@ namespace MyFault
             [Tooltip("The dark side of the number. Invisible for a flat number.")]
             public Color numberSide;
             public Layer[] layers;
+
+            /// <summary>The colour for texts on a dark screen, like the settings.</summary>
+            public Color OnDark => night ? ink : back;
         }
 
         [SerializeField] Look[] looks;

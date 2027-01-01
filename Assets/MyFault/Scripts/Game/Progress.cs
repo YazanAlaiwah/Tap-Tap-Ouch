@@ -27,6 +27,12 @@ namespace MyFault
             /// <summary>The ball the player chose, and how many balls they had when they last looked at them.</summary>
             public int ball;
             public int ballsSeen = 1;
+
+            /// <summary>The present of the day: on which day it came, which ball it is, and if the player has seen it and plays with it.</summary>
+            public int giftDay;
+            public int gift;
+            public bool giftSeen;
+            public bool giftOn;
         }
 
         static Data data;
@@ -52,6 +58,10 @@ namespace MyFault
         public static int BestEndless => Saved.endless;
         public static int Ball => Saved.ball;
         public static int BallsSeen => Saved.ballsSeen;
+        public static int GiftDay => Saved.giftDay;
+        public static int Gift => Saved.gift;
+        public static bool GiftSeen => Saved.giftSeen;
+        public static bool GiftOn => Saved.giftOn;
 
         /// <summary>How many levels have their star.</summary>
         public static int Stars
@@ -65,6 +75,8 @@ namespace MyFault
                 return stars;
             }
         }
+
+        public static bool HasBeaten(int level) => level <= Levels.Count && Saved.best[level - 1] > 0;
 
         public static bool HasStar(int level) => Saved.best[level - 1] > 0 && Saved.best[level - 1] - 1 <= Levels.Get(level).goal;
 
@@ -103,6 +115,30 @@ namespace MyFault
         public static void ChooseBall(int ball)
         {
             Saved.ball = ball;
+            Saved.giftOn = false;
+            Save();
+        }
+
+        /// <summary>A new day, a new present.</summary>
+        public static void GetGift(int day, int ball)
+        {
+            Saved.giftDay = day;
+            Saved.gift = ball;
+            Saved.giftSeen = Saved.giftOn = false;
+            Save();
+        }
+
+        public static void SeeGift()
+        {
+            if (Saved.giftSeen) return;
+            Saved.giftSeen = true;
+            Save();
+        }
+
+        /// <summary>Play with the present. The own ball comes back when the day is over.</summary>
+        public static void UseGift()
+        {
+            Saved.giftOn = true;
             Save();
         }
 

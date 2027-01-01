@@ -22,6 +22,9 @@ namespace MyFault
 
         static readonly string[] Nice = { "NICE!", "YES!", "DONE!", "WOW!", "OKAY!" };
 
+        // The next ball is only worth a word when it is close.
+        const int CloseToBall = 5;
+
         static int last = -1;
 
         public static string Lost(Level level, Run run)
@@ -38,11 +41,14 @@ namespace MyFault
             return Words.Get(OwnSpike[pick]);
         }
 
-        public static string Won(Level level, int taps, string newBall, bool lastLevel)
+        /// <param name="starsToBall">How many more stars the next ball needs, or 0 if there is none.</param>
+        public static string Won(Level level, int taps, string newBall, int starsToBall, bool lastLevel)
         {
             string next = Words.Get(lastLevel ? "That was the last one. For now." : "Tap for the next one.");
-            if (taps > level.goal) return Taps(taps) + " " + Words.Get("The star needs {0}.", level.goal) + " " + next;
-            return newBall == null ? Words.Get("You got the star!") + " " + next : Words.Get("New ball: {0}! Look in BALLS.", Words.Get(newBall));
+            if (taps > level.goal && newBall == null) return Taps(taps) + " " + Words.Get("The star needs {0}.", level.goal) + " " + next;
+            if (newBall != null) return Words.Get("New ball: {0}! Look in BALLS.", Words.Get(newBall));
+            if (!lastLevel && starsToBall > 0 && starsToBall <= CloseToBall) next = starsToBall == 1 ? Words.Get("1 more star for the next ball.") : Words.Get("{0} more stars for the next ball.", starsToBall);
+            return Words.Get("You got the star!") + " " + next;
         }
 
         /// <summary>The big word in the ring after winning without the star.</summary>

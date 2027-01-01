@@ -51,8 +51,11 @@ namespace MyFault
         /// <summary>How fast the blue dots run along the ring, in radians per second. 0 means they stay where they are.</summary>
         public float move;
 
-        /// <summary>How fast the first of the waiting spikes crawls along the ring, in radians per second: more than 0 starts clockwise. 0 means it stays where it is.</summary>
+        /// <summary>How fast a waiting spike crawls along the ring, in radians per second: more than 0 starts clockwise. 0 means it stays where it is.</summary>
         public float crawl;
+
+        /// <summary>How many of the waiting spikes crawl, if any do. The second one starts the other way. 0 means one.</summary>
+        public int crawlers;
 
         /// <summary>The fast roads on the ring. Null or empty for none.</summary>
         public Road[] roads;
@@ -96,8 +99,8 @@ namespace MyFault
         /// <summary>The blue dots never end, and only the player's newest spikes stay. Made by Endless, never by the level maker.</summary>
         [NonSerialized] public bool endless;
 
-        /// <summary>In endless mode: how many of their own spikes the player keeps. One more, and the oldest goes away.</summary>
-        [NonSerialized] public int keep;
+        /// <summary>How many of their own spikes the player keeps. One more, and the oldest goes away. 0 means they all stay. Endless mode and long levels use this.</summary>
+        public int keep;
 
         /// <summary>In endless mode: another seed gives other dots.</summary>
         [NonSerialized] public int seed;

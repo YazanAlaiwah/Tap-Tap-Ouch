@@ -41,7 +41,7 @@ namespace MyFault
         }
 
         /// <summary>Draws the bomb with this much of its time left, from 1 to 0.</summary>
-        public void Draw(float left, bool burning, float clock, float dt)
+        public void Draw(float left, bool burning, Color color, Color ink, float clock, float dt)
         {
             if (!gameObject.activeSelf) gameObject.SetActive(true);
             age += dt;
@@ -51,11 +51,11 @@ namespace MyFault
 
             // A bomb always stands upright, also when the screen turns.
             transform.rotation = Quaternion.Euler(0, 0, panic * 5 * Mathf.Sin(clock * 41));
-            body.color = Color.Lerp(Palette.Ink, Palette.Lost, blink * 0.9f);
+            body.color = Color.Lerp(color, Palette.Lost, blink * 0.9f);
             body.transform.localScale = shine.transform.localScale = Vector3.one * (bodySize * pop * (1 + 0.1f * panic * (0.5f + 0.5f * Mathf.Sin(clock * 24))));
 
-            Lay(ash, 1, pop, Palette.Fade(Palette.Ink, AshStrength));
-            Lay(fuse, left, pop, Palette.Ink);
+            Lay(ash, 1, pop, Palette.Fade(ink, AshStrength));
+            Lay(fuse, left, pop, ink);
             Spark = Along(left) * pop;
             spark.gameObject.SetActive(burning);
             sparkMiddle.gameObject.SetActive(burning);

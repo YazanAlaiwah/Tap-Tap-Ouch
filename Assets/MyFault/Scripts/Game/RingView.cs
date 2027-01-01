@@ -50,7 +50,8 @@ namespace MyFault
         [SerializeField] SpriteRenderer[] dots;
         [SerializeField] LineRenderer[] roads;
         [SerializeField] Clouds clouds;
-        [SerializeField] SpriteRenderer eyes;
+        [Tooltip("One pair for every spike that can crawl at the same time.")]
+        [SerializeField] SpriteRenderer[] eyes;
         [SerializeField] SpriteRenderer goldRim;
         [SerializeField] SpriteRenderer gold;
         [SerializeField] SpriteRenderer goldStar;
@@ -229,13 +230,13 @@ namespace MyFault
             if (run.NewSpike == closeSpike) closeSpike = -1;
             if (run.DroppedSpike < 0) return;
             Spike old = run.GetSpike(run.DroppedSpike);
-            Burst(old.angle, old.side, Palette.Ink, 6);
+            Burst(old.angle, old.side, look.ink, 6);
         }
 
         void OnBombTaken()
         {
             bump = 1;
-            Burst(game.Run.Bomb.angle, game.Run.Bomb.side, Palette.Ink, 8);
+            Burst(game.Run.Bomb.angle, game.Run.Bomb.side, look.ink, 8);
             Burst(game.Run.Bomb.angle, game.Run.Bomb.side, Palette.Player, 12);
         }
 
@@ -250,7 +251,7 @@ namespace MyFault
                 int spike = run.GetBombSpike(i);
                 if (spike < spikeAge.Count) spikeAge[spike] = 0;
             }
-            Burst(run.Bomb.angle, run.Bomb.side, Palette.Ink, 22);
+            Burst(run.Bomb.angle, run.Bomb.side, look.ink, 22);
             Burst(run.Bomb.angle, run.Bomb.side, Palette.Player, 14);
         }
 
@@ -268,7 +269,7 @@ namespace MyFault
             Spike spike = game.Run.GetSpike(index);
             bump = 1;
             Burst(spike.angle, spike.side, gold.color, 16);
-            Burst(spike.angle, spike.side, Palette.Ink, 8);
+            Burst(spike.angle, spike.side, look.ink, 8);
         }
 
         void OnCloseCall(int index)
@@ -304,7 +305,7 @@ namespace MyFault
 
             Color? result = state == GameState.Lost ? Palette.Lost : state == GameState.Won ? Palette.Won : null;
             backdrop.Draw(look.back, result, flash * flashStrength, Radius, Time.deltaTime);
-            Color ink = state == GameState.Won ? Palette.WonInk : Palette.Ink;
+            Color ink = state == GameState.Won ? Palette.WonInk : state == GameState.Lost ? Palette.Ink : look.ink;
 
             // The turning screen turns with the time of the run, so it is the same every time.
             double now = run.Time + (state == GameState.Playing ? game.Leftover : 0);
@@ -319,7 +320,7 @@ namespace MyFault
             else ring.transform.localRotation = Quaternion.identity;
             gold.color = look.gold;
 
-            DrawBigBomb(run, state, dt);
+            DrawBigBomb(run, state, ink, dt);
             DrawMiddle(run, state, ink);
             DrawRoads();
             DrawArrows(run, state);
@@ -327,7 +328,7 @@ namespace MyFault
             DrawSpikes(run, state, ink, dt);
             for (int i = 0; i < dots.Length; i++) DrawDot(run, state, i, dt);
             DrawGold(run, state, dt);
-            DrawBomb(run, state, dt);
+            DrawBomb(run, state, ink, dt);
             DrawPlayer(run, state, ink, dt);
             DrawClouds(run, state, dt);
             DrawBits(dt);
@@ -372,7 +373,7 @@ namespace MyFault
         }
 
         // The fuse burns as long as the player has time, and the sparks fly.
-        void DrawBigBomb(Run run, GameState state, float dt)
+        void DrawBigBomb(Run run, GameState state, Color ink, float dt)
         {
             if (game.Level.time <= 0 || state == GameState.Won || run.TimeIsUp)
             {
@@ -381,14 +382,14 @@ namespace MyFault
             }
 
             bool burning = state == GameState.Playing;
-            bigBomb.Draw((float)run.TimeLeft, burning, clock, dt);
+            bigBomb.Draw((float)run.TimeLeft, burning, BombColor(state), ink, clock, dt);
             sparkWait -= dt;
             if (!burning || sparkWait > 0) return;
             sparkWait = 0.05f;
             BurstAt(bigBomb.transform.position + bigBomb.transform.rotation * bigBomb.Spark, Random.value < 0.5f ? Palette.Player : Palette.Lost, 1, 0.45f);
         }
 
-        void DrawBomb(Run run, GameState state, float dt)
+        void DrawBomb(Run run, GameState state, Color ink, float dt)
         {
             if (run.BombLeft <= 0 || state != GameState.Playing)
             {
@@ -398,8 +399,10 @@ namespace MyFault
 
             bombSide = bomb.gameObject.activeSelf ? ToSide(bombSide, run.Bomb.side, dt) : run.Bomb.side;
             bomb.transform.localPosition = Place(run.Bomb.angle, 1 + bombSide * Offset);
-            bomb.Draw((float)run.BombLeft, true, clock, dt);
+            bomb.Draw((float)run.BombLeft, true, BombColor(state), ink, clock, dt);
         }
+
+        Color BombColor(GameState state) => look.night && state != GameState.Lost ? Palette.NightBomb : Palette.Ink;
 
         // Dots move over when everything changes sides.
         static float ToSide(float shown, int side, float dt) => Mathf.MoveTowards(shown, side, dt * 2 / SideTime);
@@ -465,7 +468,8 @@ namespace MyFault
 
         void DrawSpikes(Run run, GameState state, Color ink, float dt)
         {
-            eyes.gameObject.SetActive(false);
+            foreach (SpriteRenderer pair in eyes) pair.gameObject.SetActive(false);
+            int crawlers = 0;
             for (int i = 0; i < run.SpikeCount; i++)
             {
                 if (i == spikes.Count) spikes.Add(Instantiate(spikePrefab, shaker));
@@ -508,24 +512,24 @@ namespace MyFault
                 if (spike.own && !inDanger) alpha = Mathf.Lerp(1, Mathf.Max(0.07f, 1 - Mathf.Max(0, spikeAge[i] - 0.5f) * 1.1f), fade);
                 if (state == GameState.Playing) alpha *= Mathf.Lerp(1, PaleSpike, (float)run.FlipLeft * 5);
                 bool hit = state == GameState.Lost && i == run.HitSpike;
-                // The spike that was hit, and all of them after winning, are plain and white.
-                bool plain = look.plain || hit || state == GameState.Won;
+                // The spike that was hit, and all of them after winning, are plain and white. The light spikes of the night would look like the one that was hit.
+                bool plain = look.plain || hit || state == GameState.Won || look.night && state == GameState.Lost;
                 sprite.sprite = plain ? spikePrefab.sprite : look.spike;
                 sprite.color = Palette.Fade(hit || !plain ? Palette.Player : ink, alpha);
                 sprite.sortingOrder = hit ? HitSpikeOrder : SpikeOrder;
-                if (crawls) DrawEyes(sprite.transform, spike, alpha, grow);
+                if (crawls && crawlers < eyes.Length) DrawEyes(eyes[crawlers++], sprite.transform, spike, alpha, grow);
                 spikeAge[i] += dt;
             }
         }
 
-        void DrawEyes(Transform spike, Spike crawler, float alpha, float grow)
+        void DrawEyes(SpriteRenderer pair, Transform spike, Spike crawler, float alpha, float grow)
         {
-            eyes.gameObject.SetActive(true);
-            eyes.transform.localRotation = spike.localRotation;
-            eyes.transform.localPosition = spike.localPosition + spike.localRotation * Vector3.up * (EyesHeight * SpikeLength * Radius * grow);
-            eyes.transform.localScale = Vector3.one * (EyesSize * Radius * Mathf.Clamp01(grow));
-            eyes.flipX = crawler.crawl * crawler.side < 0;
-            eyes.color = Palette.Fade(Color.white, alpha);
+            pair.gameObject.SetActive(true);
+            pair.transform.localRotation = spike.localRotation;
+            pair.transform.localPosition = spike.localPosition + spike.localRotation * Vector3.up * (EyesHeight * SpikeLength * Radius * grow);
+            pair.transform.localScale = Vector3.one * (EyesSize * Radius * Mathf.Clamp01(grow));
+            pair.flipX = crawler.crawl * crawler.side < 0;
+            pair.color = Palette.Fade(Color.white, alpha);
         }
 
         void DrawDot(Run run, GameState state, int slot, float dt)

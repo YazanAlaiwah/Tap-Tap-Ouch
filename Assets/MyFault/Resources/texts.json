@@ -853,6 +853,30 @@
       "de": "Du hast den Stern!"
     },
     {
+      "en": "1 more star for the next ball.",
+      "es": "Falta 1 estrella para otra bola.",
+      "pt": "Falta 1 estrela para outra bola.",
+      "hi": "अगली बॉल के लिए 1 सितारा और।",
+      "id": "Kurang 1 bintang untuk bola baru.",
+      "ru": "Ещё 1 звезда до нового шара.",
+      "ar": "نجمة واحدة وتحصل على كرة جديدة.",
+      "tr": "Yeni top için 1 yıldız daha.",
+      "fr": "Encore 1 étoile pour une nouvelle balle.",
+      "de": "Noch 1 Stern bis zum nächsten Ball."
+    },
+    {
+      "en": "{0} more stars for the next ball.",
+      "es": "Faltan {0} estrellas para otra bola.",
+      "pt": "Faltam {0} estrelas para outra bola.",
+      "hi": "अगली बॉल के लिए {0} सितारे और।",
+      "id": "Kurang {0} bintang untuk bola baru.",
+      "ru": "До нового шара осталось звёзд: {0}.",
+      "ar": "النجوم الباقية للكرة التالية: {0}.",
+      "tr": "Yeni top için {0} yıldız daha.",
+      "fr": "Encore {0} étoiles pour une nouvelle balle.",
+      "de": "Noch {0} Sterne bis zum nächsten Ball."
+    },
+    {
       "en": "The star needs {0}.",
       "es": "La estrella pide {0}.",
       "pt": "A estrela pede {0}.",
@@ -923,6 +947,42 @@
       "tr": "{0} YILDIZ DAHA",
       "fr": "ENCORE {0} ÉTOILES",
       "de": "NOCH {0} STERNE"
+    },
+    {
+      "en": "GIFT",
+      "es": "REGALO",
+      "pt": "PRESENTE",
+      "hi": "तोहफ़ा",
+      "id": "HADIAH",
+      "ru": "ПОДАРОК",
+      "ar": "هدية",
+      "tr": "HEDİYE",
+      "fr": "CADEAU",
+      "de": "GESCHENK"
+    },
+    {
+      "en": "{0}: ONLY TODAY",
+      "es": "{0}: SOLO HOY",
+      "pt": "{0}: SÓ HOJE",
+      "hi": "{0}: सिर्फ़ आज",
+      "id": "{0}: HANYA HARI INI",
+      "ru": "{0}: ТОЛЬКО СЕГОДНЯ",
+      "ar": "{0}: اليوم فقط",
+      "tr": "{0}: SADECE BUGÜN",
+      "fr": "{0} : SEULEMENT AUJOURD'HUI",
+      "de": "{0}: NUR HEUTE"
+    },
+    {
+      "en": "BEAT THE BOSS OF LEVEL {0}",
+      "es": "VENCE AL JEFE DEL NIVEL {0}",
+      "pt": "VENÇA O CHEFÃO DA FASE {0}",
+      "hi": "लेवल {0} के बॉस को हराओ",
+      "id": "KALAHKAN BOS LEVEL {0}",
+      "ru": "ПОБЕДИ БОССА, УРОВЕНЬ {0}",
+      "ar": "اهزم زعيم المستوى {0}",
+      "tr": "BOSS'U YEN: SEVİYE {0}",
+      "fr": "BATS LE BOSS DU NIVEAU {0}",
+      "de": "BESIEGE DEN BOSS VON LEVEL {0}"
     },
     {
       "en": "Plain",
@@ -1045,6 +1105,30 @@
       "de": "Angeber"
     },
     {
+      "en": "Boss",
+      "es": "Jefe",
+      "pt": "Chefão",
+      "hi": "बॉस",
+      "id": "Bos",
+      "ru": "Босс",
+      "ar": "الزعيم",
+      "tr": "Boss",
+      "fr": "Boss",
+      "de": "Boss"
+    },
+    {
+      "en": "King",
+      "es": "Rey",
+      "pt": "Rei",
+      "hi": "राजा",
+      "id": "Raja",
+      "ru": "Король",
+      "ar": "الملك",
+      "tr": "Kral",
+      "fr": "Roi",
+      "de": "König"
+    },
+    {
       "en": "Tap to change sides.",
       "es": "Toca para cambiar de lado.",
       "pt": "Toque para mudar de lado.",
@@ -1093,6 +1177,18 @@
       "de": "Zwei Stacheln sind schon da. Nicht deine Schuld. Noch nicht."
     },
     {
+      "en": "Three spikes now.",
+      "es": "Ahora son tres pinchos.",
+      "pt": "Agora são três espinhos.",
+      "hi": "अब तीन काँटे।",
+      "id": "Sekarang tiga duri.",
+      "ru": "Теперь три шипа.",
+      "ar": "الآن ثلاث أشواك.",
+      "tr": "Şimdi üç diken.",
+      "fr": "Trois pics maintenant.",
+      "de": "Jetzt drei Stacheln."
+    },
+    {
       "en": "Fewer taps, fewer spikes.",
       "es": "Menos toques, menos pinchos.",
       "pt": "Menos toques, menos espinhos.",
@@ -1115,6 +1211,54 @@
       "tr": "Korkunç görünüyor. Hiçbir şey yapma.",
       "fr": "Ça fait peur. Ne fais rien.",
       "de": "Sieht gruselig aus. Tu nichts."
+    },
+    {
+      "en": "Do nothing. Again.",
+      "es": "No hagas nada. Otra vez.",
+      "pt": "Não faça nada. De novo.",
+      "hi": "कुछ मत करो। फिर से।",
+      "id": "Diam saja. Lagi.",
+      "ru": "Ничего не делай. Опять.",
+      "ar": "لا تفعل شيئا. مرة أخرى.",
+      "tr": "Hiçbir şey yapma. Yine.",
+      "fr": "Ne fais rien. Encore.",
+      "de": "Tu nichts. Schon wieder."
+    },
+    {
+      "en": "Do nothing. Last time. Promise.",
+      "es": "No hagas nada. Última vez. Prometido.",
+      "pt": "Não faça nada. Última vez. Prometo.",
+      "hi": "कुछ मत करो। आख़िरी बार। वादा।",
+      "id": "Diam saja. Terakhir kali. Janji.",
+      "ru": "Ничего не делай. Последний раз. Обещаем.",
+      "ar": "لا تفعل شيئا. آخر مرة. وعد.",
+      "tr": "Hiçbir şey yapma. Son kez. Söz.",
+      "fr": "Ne fais rien. Dernière fois. Promis.",
+      "de": "Tu nichts. Zum letzten Mal. Versprochen."
+    },
+    {
+      "en": "Do nothing. We lied.",
+      "es": "No hagas nada. Mentimos.",
+      "pt": "Não faça nada. Mentimos.",
+      "hi": "कुछ मत करो। हमने झूठ बोला था।",
+      "id": "Diam saja. Kami bohong.",
+      "ru": "Ничего не делай. Мы соврали.",
+      "ar": "لا تفعل شيئا. لقد كذبنا.",
+      "tr": "Hiçbir şey yapma. Yalan söyledik.",
+      "fr": "Ne fais rien. On a menti.",
+      "de": "Tu nichts. Wir haben gelogen."
+    },
+    {
+      "en": "Really the last time.",
+      "es": "De verdad la última vez.",
+      "pt": "Agora é a última vez mesmo.",
+      "hi": "सच में आख़िरी बार।",
+      "id": "Kali ini benar-benar terakhir.",
+      "ru": "Теперь точно последний раз.",
+      "ar": "هذه حقا آخر مرة.",
+      "tr": "Bu sefer gerçekten son.",
+      "fr": "Vraiment la dernière fois.",
+      "de": "Jetzt wirklich zum letzten Mal."
     },
     {
       "en": "After this one it gets weird.",
@@ -1225,6 +1369,54 @@
       "de": "Ein Stachel kriecht. Behalt ihn im Auge."
     },
     {
+      "en": "Now two of them crawl.",
+      "es": "Ahora se arrastran dos.",
+      "pt": "Agora dois rastejam.",
+      "hi": "अब दो रेंगते हैं।",
+      "id": "Sekarang dua yang merayap.",
+      "ru": "Теперь ползут двое.",
+      "ar": "الآن اثنتان تزحفان.",
+      "tr": "Şimdi ikisi sürünüyor.",
+      "fr": "Maintenant, deux rampent.",
+      "de": "Jetzt kriechen zwei."
+    },
+    {
+      "en": "Bombs everywhere.",
+      "es": "Bombas por todas partes.",
+      "pt": "Bombas por toda parte.",
+      "hi": "हर जगह बम।",
+      "id": "Bom di mana-mana.",
+      "ru": "Бомбы повсюду.",
+      "ar": "قنابل في كل مكان.",
+      "tr": "Her yerde bomba var.",
+      "fr": "Des bombes partout.",
+      "de": "Überall Bomben."
+    },
+    {
+      "en": "It's getting dark.",
+      "es": "Está oscureciendo.",
+      "pt": "Está escurecendo.",
+      "hi": "अँधेरा हो रहा है।",
+      "id": "Mulai gelap.",
+      "ru": "Темнеет.",
+      "ar": "الظلام يقترب.",
+      "tr": "Hava kararıyor.",
+      "fr": "La nuit tombe.",
+      "de": "Es wird dunkel."
+    },
+    {
+      "en": "Good morning!",
+      "es": "¡Buenos días!",
+      "pt": "Bom dia!",
+      "hi": "सुप्रभात!",
+      "id": "Selamat pagi!",
+      "ru": "Доброе утро!",
+      "ar": "صباح الخير!",
+      "tr": "Günaydın!",
+      "fr": "Bonjour !",
+      "de": "Guten Morgen!"
+    },
+    {
       "en": "Clouds! Remember your spikes.",
       "es": "¡Nubes! Recuerda tus pinchos.",
       "pt": "Nuvens! Lembre dos seus espinhos.",
@@ -1259,6 +1451,90 @@
       "tr": "Bir dokunuş. Sadece bir.",
       "fr": "Un appui. Un seul.",
       "de": "Einmal tippen. Nur einmal."
+    },
+    {
+      "en": "One tap. Again.",
+      "es": "Un toque. Otra vez.",
+      "pt": "Um toque. De novo.",
+      "hi": "एक टैप। फिर से।",
+      "id": "Satu ketukan. Lagi.",
+      "ru": "Один тап. Опять.",
+      "ar": "ضغطة واحدة. مرة أخرى.",
+      "tr": "Bir dokunuş. Yine.",
+      "fr": "Un appui. Encore.",
+      "de": "Einmal tippen. Schon wieder."
+    },
+    {
+      "en": "Ten dots. One tap.",
+      "es": "Diez puntos. Un toque.",
+      "pt": "Dez pontos. Um toque.",
+      "hi": "दस बिंदु। एक टैप।",
+      "id": "Sepuluh titik. Satu ketukan.",
+      "ru": "Десять точек. Один тап.",
+      "ar": "عشر نقاط. ضغطة واحدة.",
+      "tr": "On nokta. Bir dokunuş.",
+      "fr": "Dix points. Un appui.",
+      "de": "Zehn Punkte. Einmal tippen."
+    },
+    {
+      "en": "Remember level 1?",
+      "es": "¿Recuerdas el nivel 1?",
+      "pt": "Lembra da fase 1?",
+      "hi": "लेवल 1 याद है?",
+      "id": "Ingat level 1?",
+      "ru": "Помнишь уровень 1?",
+      "ar": "هل تذكر المستوى 1؟",
+      "tr": "Seviye 1'i hatırladın mı?",
+      "fr": "Tu te souviens du niveau 1 ?",
+      "de": "Weißt du noch, Level 1?"
+    },
+    {
+      "en": "Hold on tight.",
+      "es": "Agárrate fuerte.",
+      "pt": "Segure firme.",
+      "hi": "कसकर पकड़ो।",
+      "id": "Pegangan yang erat.",
+      "ru": "Держись крепче.",
+      "ar": "تمسك جيدا.",
+      "tr": "Sıkı tutun.",
+      "fr": "Accroche-toi bien.",
+      "de": "Halt dich gut fest."
+    },
+    {
+      "en": "A short one. You earned it.",
+      "es": "Uno corto. Te lo ganaste.",
+      "pt": "Uma curta. Você mereceu.",
+      "hi": "ये छोटा है। तुमने कमाया है।",
+      "id": "Yang pendek. Kamu pantas dapat.",
+      "ru": "Короткий уровень. Заслуженно.",
+      "ar": "مستوى قصير. أنت تستحقه.",
+      "tr": "Kısa bir tane. Hak ettin.",
+      "fr": "Un court. Tu l'as mérité.",
+      "de": "Ein kurzes. Hast du dir verdient."
+    },
+    {
+      "en": "Take a breath.",
+      "es": "Respira.",
+      "pt": "Respire.",
+      "hi": "साँस लो।",
+      "id": "Tarik napas dulu.",
+      "ru": "Передохни.",
+      "ar": "خذ نفسا.",
+      "tr": "Bir nefes al.",
+      "fr": "Respire un peu.",
+      "de": "Atme kurz durch."
+    },
+    {
+      "en": "Last break before the boss.",
+      "es": "Último descanso antes del jefe.",
+      "pt": "Última pausa antes do chefão.",
+      "hi": "बॉस से पहले आख़िरी आराम।",
+      "id": "Istirahat terakhir sebelum bos.",
+      "ru": "Последний отдых перед боссом.",
+      "ar": "آخر استراحة قبل الزعيم.",
+      "tr": "Boss'tan önce son mola.",
+      "fr": "Dernière pause avant le boss.",
+      "de": "Letzte Pause vor dem Boss."
     },
     {
       "en": "Hurry! The fuse is burning.",
@@ -1355,6 +1631,18 @@
       "tr": "Hepsi birden. Bu iş sende.",
       "fr": "Tout à la fois. Celui-là, c'est pour toi.",
       "de": "Alles auf einmal. Das liegt jetzt an dir."
+    },
+    {
+      "en": "The last one. No excuses.",
+      "es": "El último. Sin excusas.",
+      "pt": "A última. Sem desculpas.",
+      "hi": "आख़िरी वाला। कोई बहाना नहीं।",
+      "id": "Yang terakhir. Tanpa alasan.",
+      "ru": "Последний. Без отговорок.",
+      "ar": "الأخير. بلا أعذار.",
+      "tr": "Sonuncusu. Bahane yok.",
+      "fr": "Le dernier. Pas d'excuses.",
+      "de": "Das letzte. Keine Ausreden."
     }
   ]
 }

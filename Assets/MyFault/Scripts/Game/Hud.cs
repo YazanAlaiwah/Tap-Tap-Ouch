@@ -31,6 +31,7 @@ namespace MyFault
 
         float messageAge, wordLeft, tapsLeft;
         int starsBefore;
+        bool bossBefore;
 
         void Awake()
         {
@@ -72,7 +73,8 @@ namespace MyFault
             if (wordLeft <= 0) Say("", Tip);
         }
 
-        string Tip => game.Endless ? Words.Get("Only your last {0} spikes stay.", game.Level.keep) : LevelTip;
+        // Without a tip of its own, a long level tells that old spikes go away.
+        string Tip => game.Endless || LevelTip == "" && game.Level.keep > 0 ? Words.Get("Only your last {0} spikes stay.", game.Level.keep) : LevelTip;
 
         string LevelTip => string.IsNullOrEmpty(game.Level.tip) ? "" : Words.Get(game.Level.tip);
 
@@ -100,9 +102,10 @@ namespace MyFault
             switch (state)
             {
                 case GameState.Ready:
-                    if (run.Steps == 0) Say(Words.Get(level.boss ? "BOSS! Tap to start" : "Tap to start"), game.Endless ? Words.Get("How far can you go?") : LevelTip);
+                    if (run.Steps == 0) Say(Words.Get(level.boss ? "BOSS! Tap to start" : "Tap to start"), game.Endless ? Words.Get("How far can you go?") : Tip);
                     else Say(Words.Get("Tap to go on"), "");
                     starsBefore = Progress.Stars;
+                    bossBefore = level.boss && Progress.HasBeaten(level.number);
                     break;
                 case GameState.Playing:
                     Say("", Tip);
@@ -112,7 +115,7 @@ namespace MyFault
                     break;
                 case GameState.Won:
                     string cheer = level.boss ? Words.Get("BOSS DOWN!") : Words.Get("Level {0} clear!", level.number);
-                    Say(cheer, Lines.Won(level, run.Taps, NewBall(), level.number == Levels.Count));
+                    Say(cheer, Lines.Won(level, run.Taps, NewBall(), balls.StarsToNext(Progress.Stars), level.number == Levels.Count));
                     break;
             }
             Paint();
@@ -133,9 +136,11 @@ namespace MyFault
             else Say(line, again);
         }
 
-        // The name of the ball that the last star unlocked, or null.
+        // The name of the ball that the last star or the boss just unlocked, or null.
         string NewBall()
         {
+            int ofBoss = game.Level.boss && !bossBefore ? balls.OfBoss(game.Level.number) : -1;
+            if (ofBoss >= 0) return balls.Get(ofBoss).name;
             int before = balls.OpenWith(starsBefore), now = balls.OpenWith(Progress.Stars);
             return now > before ? balls.Get(now - 1).name : null;
         }
@@ -144,8 +149,9 @@ namespace MyFault
         {
             GameState state = game.State;
             bool won = state == GameState.Won;
-            Color ink = won ? Palette.WonInk : Palette.Ink;
-            Color onInk = won ? Palette.Won : state == GameState.Lost ? Palette.Lost : looks.Of(game.World).back;
+            LookList.Look look = looks.Of(game.World);
+            Color ink = won ? Palette.WonInk : state == GameState.Lost ? Palette.Ink : look.ink;
+            Color onInk = won ? Palette.Won : state == GameState.Lost ? Palette.Lost : look.back;
             levelName.text = game.Endless ? Words.Get("ENDLESS") : game.Level.boss ? Words.Get("BOSS") : Words.Get("LEVEL {0}", game.Level.number);
             levelName.color = big.color = small.color = taps.color = ink;
             homeButton.image.color = skipButton.image.color = ink;
@@ -174,7 +180,7 @@ namespace MyFault
 
             bool possible = game.StarPossible;
             taps.text = $"{game.Run.Taps} / {game.Level.goal}";
-            star.color = Palette.Fade(game.State == GameState.Won ? Palette.WonInk : Palette.Ink, possible ? 1 : 0.25f);
+            star.color = Palette.Fade(levelName.color, possible ? 1 : 0.25f);
             taps.alpha = possible ? 1 : 0.5f;
         }
 

@@ -8,11 +8,13 @@ A ball runs round a ring by itself. Tap, and it jumps to the other side of the l
 
 ## What the game has
 
-- **50 levels** with a boss at the end. A level is a few seconds long and starts again at once after losing.
+- **200 levels** in waves of ten: each wave starts easy, gets hard at the end and finishes with something short or silly. Bosses wait at 100 and 200. A level is a few seconds long and starts again at once after losing.
 - **Endless mode** that brings something new every few dots.
-- **A star in every level** for winning with few taps. Stars unlock new balls.
-- **New things on the way:** fast roads, gold dots, flipping spikes, two dots at once, bombs, a crawling spike, running dots, clouds, slow and fast, hurry, turning back, a turning screen and fading spikes.
-- **8 looks** that change on the way, and one more for the boss.
+- **A star in every level** for winning with few taps.
+- **12 balls:** ten for stars, and one from each boss.
+- **A present every day:** a ball you don't have yet, to play with until midnight.
+- **New things on the way:** fast roads, gold dots, flipping spikes, two dots at once, bombs, a crawling spike, running dots, clouds, slow and fast, hurry, turning back, a turning screen, fading spikes, two crawling spikes, and long levels where only your last five spikes stay.
+- **8 looks** that change every ten levels and come back at night, and one more for the bosses.
 - **10 languages:** English, Spanish, Portuguese, Hindi, Indonesian, Russian, Arabic, Turkish, French and German. The game starts in the language of the phone.
 - Works without internet. No ads, no accounts, and it collects nothing about the player.
 
@@ -53,10 +55,11 @@ You need the .NET SDK. Run this in the project folder:
 dotnet run -c Release --project Tools/LevelMaker
 ```
 
-It takes some minutes. For every level it tries many ideas, lets a robot play them, and keeps the one that is as hard as we want. It writes `levels.json`, the robot's answers for the tests, and a table of all levels in `Tools/LevelMaker/LEVELS.md`.
+It takes more than an hour and a half on a fast computer, so start it and do something else. For every level it tries many ideas, lets a robot play them, and keeps the one that is as hard as we want. It writes `levels.json`, the robot's answers for the tests, and a table of all levels in `Tools/LevelMaker/LEVELS.md`.
 
 - What each level has in it and how hard it should be is at the top of `Tools/LevelMaker/Program.cs`.
-- To only look at some levels without saving: `dotnet run -c Release --project Tools/LevelMaker . 21 40`
+- To only look at levels 21 to 40 without saving: `dotnet run -c Release --project Tools/LevelMaker . 21 40`
+- To make only levels 21 and 40 again and keep all others: `dotnet run -c Release --project Tools/LevelMaker . remake 21 40`
 - When levels change, make `Version` in `Program.cs` one higher. Players then start again at level 1.
 
 ## Run the tests
