@@ -47,7 +47,7 @@ namespace MyFault.Tests
         public void ThereAreFiftyLevelsInOrder()
         {
             Assert.AreEqual(50, Levels.Count);
-            Assert.AreEqual(5, Levels.WorldCount);
+            Assert.AreEqual(8, Levels.WorldCount);
             for (int i = 1; i <= Levels.Count; i++) Assert.AreEqual(i, Levels.Get(i).number);
         }
 

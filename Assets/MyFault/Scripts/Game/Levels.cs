@@ -1,3 +1,4 @@
+using System;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
@@ -7,7 +8,8 @@ namespace MyFault
     [AutoStaticsCleanup]
     public static partial class Levels
     {
-        public const int PerWorld = 10;
+        /// <summary>After this many levels the game looks different.</summary>
+        public const int PerWorld = 6;
 
         /// <summary>A boss level doesn't look like the other levels around it.</summary>
         public const int BossWorld = 0;
@@ -18,11 +20,13 @@ namespace MyFault
 
         public static int Version => List.version;
         public static int Count => List.levels.Length;
-        public static int WorldCount => (Count + PerWorld - 1) / PerWorld;
+
+        /// <summary>The levels that are left over at the end belong to the last world.</summary>
+        public static int WorldCount => Math.Max(1, Count / PerWorld);
 
         /// <summary>Levels are numbered from 1.</summary>
         public static Level Get(int number) => List.levels[number - 1];
 
-        public static int WorldOf(int number) => Get(number).boss ? BossWorld : (number - 1) / PerWorld + 1;
+        public static int WorldOf(int number) => Get(number).boss ? BossWorld : Math.Min((number - 1) / PerWorld + 1, WorldCount);
     }
 }

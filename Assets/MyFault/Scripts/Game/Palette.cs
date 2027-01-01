@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace MyFault
 {
-    /// <summary>Every colour in the game. Each world has its own background; the blue dots stay blue everywhere.</summary>
+    /// <summary>The colours that are the same in every world. What changes from world to world is in the list of looks.</summary>
     public static class Palette
     {
         public static readonly Color Ink = Hex(0x1B1712);
@@ -16,29 +16,12 @@ namespace MyFault
         public static readonly Color Won = Hex(0x2B4BFF);
         public static readonly Color WonInk = Hex(0xFFFFFF);
         public static readonly Color Off = Hex(0x94866A);
+        public static readonly Color Star = Hex(0xFFD91A);
 
-        static readonly Color[] Worlds =
-        {
-            Hex(0xFFCB2E), // 1 yellow
-            Hex(0x7CE3B1), // 2 mint
-            Hex(0x84D2FF), // 3 sky blue, where the white clouds come for the first time
-            Hex(0xFF9A3D), // 4 orange
-            Hex(0xFF9EC4)  // 5 pink
-        };
-
-        // The boss has a colour of its own.
-        static readonly Color Boss = Hex(0xB48CFF);
-
-        static readonly Color YellowGold = Hex(0xFFD91A);
-        static readonly Color OrangeGold = Hex(0xFF8A00);
+        static readonly Color[] Paper = { Player, Hex(0xFFCB2E), Hex(0x7CE3B1), Hex(0x84D2FF), Hex(0xFF9A3D), Hex(0xFF9EC4) };
 
         /// <summary>The paper bits that fly around after winning.</summary>
-        public static Color Confetti(int number) => number % (Worlds.Length + 1) == 0 ? Player : Worlds[number % (Worlds.Length + 1) - 1];
-
-        public static Color World(int world) => world == Levels.BossWorld ? Boss : Worlds[(world - 1) % Worlds.Length];
-
-        /// <summary>The gold dot is yellow. On the yellow background it is orange, so it still stands out.</summary>
-        public static Color Gold(int world) => (world - 1) % Worlds.Length == 0 ? OrangeGold : YellowGold;
+        public static Color Confetti(int number) => Paper[number % Paper.Length];
 
         public static Color Fade(Color color, float alpha)
         {

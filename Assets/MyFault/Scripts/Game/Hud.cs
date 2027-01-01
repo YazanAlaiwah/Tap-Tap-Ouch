@@ -11,6 +11,8 @@ namespace MyFault
         [SerializeField] Home home;
         [SerializeField] Sounds sounds;
         [SerializeField] BallList balls;
+        [SerializeField] LookList looks;
+        [SerializeField] CanvasGroup group;
         [SerializeField] TMP_Text levelName;
         [SerializeField] TMP_Text taps;
         [SerializeField] Image star;
@@ -72,6 +74,8 @@ namespace MyFault
 
         void Update()
         {
+            // The main screen has the same background, so these texts must not shine through.
+            group.alpha = game.Paused ? 0 : 1;
             messageAge += Time.unscaledDeltaTime;
             big.transform.localScale = Vector3.one * Mathf.LerpUnclamped(0.8f, 1, Ease.OutBack(messageAge / 0.22f));
             if (wordLeft <= 0) return;
@@ -160,7 +164,7 @@ namespace MyFault
             GameState state = game.State;
             bool won = state == GameState.Won;
             Color ink = won ? Palette.WonInk : Palette.Ink;
-            Color onInk = won ? Palette.Won : state == GameState.Lost ? Palette.Lost : Palette.World(game.World);
+            Color onInk = won ? Palette.Won : state == GameState.Lost ? Palette.Lost : looks.Of(game.World).back;
             levelName.text = game.Endless ? Words.Get("ENDLESS") : game.Level.boss ? Words.Get("BOSS") : Words.Get("LEVEL {0}", game.Level.number);
             levelName.color = big.color = small.color = taps.color = ink;
             homeButton.image.color = skipButton.image.color = shieldButton.image.color = ink;

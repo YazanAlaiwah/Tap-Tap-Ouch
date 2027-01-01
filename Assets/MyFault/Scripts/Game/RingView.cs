@@ -4,19 +4,21 @@ using UnityEngine;
 
 namespace MyFault
 {
-    /// <summary>Draws the ring, the player, the dots, the spikes, the fast roads, the bombs and the clouds, and the show after winning.</summary>
+    /// <summary>Draws the ring in the look of its world, the player, the dots, the spikes, the fast roads, the bombs and the clouds, and the show after winning.</summary>
     public sealed class RingView : MonoBehaviour
     {
         // Sizes compared to the ring's radius.
         const float Offset = 0.14f, DotSize = 0.17f, PlayerSize = 0.184f, CoreSize = 0.146f, SpikeWidth = 0.15f, SpikeLength = 0.26f;
         const float CoinRimSize = 0.25f, CoinSize = 0.2f, CoinPictureSize = 0.13f, BubbleSize = 0.36f;
-        const float ArrowSize = 0.043f;
+
+        // Compared to the line, which is not equally thick in every look.
+        const float ArrowSize = 0.95f;
         const float GapSize = 0.8f, NoClouds = 2.6f;
         const float Radius = 3f;
         const int TrailLength = 9;
 
-        // A fast road is exactly as thick as the line of the ring picture.
-        const float RoadWidth = 0.045f;
+        // The dark side of the number is this far under it.
+        const float NumberDepth = 0.11f;
 
         // The middle of the gap in the clouds is this far ahead of the player, in radians.
         const float GapLead = 0.38f;
@@ -38,6 +40,8 @@ namespace MyFault
 
         [SerializeField] Game game;
         [SerializeField] Camera view;
+        [SerializeField] LookList looks;
+        [SerializeField] Backdrop backdrop;
         [SerializeField] Transform shaker;
         [SerializeField] SpriteRenderer ring;
         [SerializeField] SpriteRenderer[] dots;
@@ -56,6 +60,7 @@ namespace MyFault
         [SerializeField] SpriteRenderer bubble;
         [SerializeField] BallList balls;
         [SerializeField] TMP_Text number;
+        [SerializeField] TMP_Text numberSide;
         [SerializeField] Translator translator;
         [SerializeField] SpriteRenderer winStar;
         [SerializeField] SpriteRenderer spikePrefab;
@@ -98,7 +103,7 @@ namespace MyFault
         int trailCount;
         int shownNumber = -1;
         float aspect;
-        Color background;
+        LookList.Look look;
 
         void Awake()
         {
@@ -161,7 +166,19 @@ namespace MyFault
             BallList.Ball ball = balls.Chosen;
             playerCore.sprite = ball.sprite;
             trailColor = ball.trail;
+            // The ball starts upright, so a ball with a face looks at the player.
+            rolled = -(float)game.Run.Angle * Mathf.Rad2Deg;
             LayRoads();
+        }
+
+        void Dress()
+        {
+            LookList.Look wanted = looks.Of(game.World);
+            if (look == wanted) return;
+            look = wanted;
+            backdrop.Show(look);
+            ring.sprite = look.ring;
+            foreach (SpriteRenderer dot in dots) dot.sprite = look.dot;
         }
 
         void LayRoads()
@@ -173,7 +190,6 @@ namespace MyFault
                 roads[i].gameObject.SetActive(there);
                 if (!there) continue;
                 Road road = game.Level.roads[i];
-                roads[i].startColor = roads[i].endColor = Palette.Road;
                 roads[i].positionCount = road.length / 2 + 1;
                 for (int p = 0; p < roads[i].positionCount; p++) roads[i].SetPosition(p, Place(Run.ToRadians(road.from + p * 2), 1));
             }
@@ -282,6 +298,10 @@ namespace MyFault
         {
             if (game.Run == null) return;
             FitCamera();
+            Dress();
+            // The main screen has the same background, but a ring of its own.
+            shaker.gameObject.SetActive(!game.Paused);
+            if (game.Paused) RemoveBits();
             Draw(game.Paused ? 0 : Time.deltaTime);
         }
 
@@ -299,9 +319,8 @@ namespace MyFault
             bump = Mathf.Max(0, bump - dt * 4.5f);
             flash = Mathf.Max(0, flash - dt / flashTime);
 
-            Color target = state == GameState.Lost ? Palette.Lost : state == GameState.Won ? Palette.Won : Palette.World(game.World);
-            background = background.a == 0 ? target : Color.Lerp(background, target, 1 - Mathf.Exp(-dt * 22));
-            view.backgroundColor = Color.Lerp(background, Palette.Player, flash * flashStrength);
+            Color? result = state == GameState.Lost ? Palette.Lost : state == GameState.Won ? Palette.Won : null;
+            backdrop.Draw(look.back, result, flash * flashStrength, Radius, Time.deltaTime);
             Color ink = state == GameState.Won ? Palette.WonInk : Palette.Ink;
 
             // The turning screen turns with the time of the run, so it is the same every time.
@@ -312,8 +331,10 @@ namespace MyFault
             shaker.localRotation = Quaternion.Euler(0, 0, -turned * Mathf.Rad2Deg - winTurn);
             shaker.localScale = Vector3.one * (state == GameState.Won ? 1 + 0.08f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(winAge / WinPopTime)) : 1);
             shaker.localPosition = Random.insideUnitCircle * (shakeSize * shake);
-            ring.color = ink;
-            gold.color = Palette.Gold(game.World);
+            ring.color = look.plain ? ink : Color.white;
+            if (!look.ringTurns) ring.transform.rotation = Quaternion.identity;
+            else ring.transform.localRotation = Quaternion.identity;
+            gold.color = look.gold;
 
             DrawBigBomb(run, state, dt);
             DrawMiddle(run, state, ink);
@@ -345,14 +366,27 @@ namespace MyFault
             float pop = won ? Ease.OutBack(winAge / WinPopTime) : 1;
             number.gameObject.SetActive(!starWon);
             bool onBomb = bigBomb.gameObject.activeSelf;
-            number.color = onBomb ? Palette.Player : ink;
+            number.color = onBomb ? Palette.Player : state == GameState.Playing || state == GameState.Ready ? look.number : ink;
             number.transform.localScale = Vector3.one * (won ? pop * 0.42f : (1 + bump * 0.18f) * (!onBomb ? 1 : count < 100 ? NumberOnBomb : LongNumberOnBomb));
             number.transform.rotation = Quaternion.identity;
+            DrawNumberSide(number.color == look.number && look.numberSide.a > 0);
             winStar.gameObject.SetActive(starWon);
             if (!starWon) return;
-            winStar.color = Palette.Gold(2);
+            winStar.color = Palette.Star;
             winStar.transform.localScale = Vector3.one * (WinStarSize * Radius * pop * (1 + 0.04f * Mathf.Sin(clock * 5)));
             winStar.transform.rotation = Quaternion.Euler(0, 0, 8 * Mathf.Sin(clock * 3));
+        }
+
+        // The same number again, a little lower and darker. It looks like a thick piece of plastic.
+        void DrawNumberSide(bool visible)
+        {
+            numberSide.gameObject.SetActive(visible);
+            if (!visible) return;
+            numberSide.text = number.text;
+            numberSide.color = look.numberSide;
+            numberSide.transform.localScale = number.transform.localScale;
+            numberSide.transform.rotation = Quaternion.identity;
+            numberSide.transform.position = number.transform.position + NumberDepth * Vector3.down;
         }
 
         // The fuse burns as long as the player has time, and the sparks fly.
@@ -390,7 +424,11 @@ namespace MyFault
 
         void DrawRoads()
         {
-            for (int i = 0; i < RoadCount; i++) roads[i].widthMultiplier = RoadWidth * Radius * Ease.OutCubic(roadAge / 0.25f);
+            for (int i = 0; i < RoadCount; i++)
+            {
+                roads[i].startColor = roads[i].endColor = look.road;
+                roads[i].widthMultiplier = look.ringWidth * Radius * Ease.OutCubic(roadAge / 0.25f);
+            }
         }
 
         void BurstSpikes(Run run)
@@ -417,7 +455,7 @@ namespace MyFault
                     SpriteRenderer arrow = arrows[count++];
                     float along = Mathf.Repeat(a / (float)here + run.Direction * clock * ArrowSpeed / length, 1) * length;
                     double angle = Run.ToRadians(road.from) + along;
-                    float size = ArrowSize * Radius * Mathf.Clamp01(Mathf.Min(along, length - along) / 0.12f);
+                    float size = ArrowSize * look.ringWidth * Radius * Mathf.Clamp01(Mathf.Min(along, length - along) / 0.12f);
                     arrow.gameObject.SetActive(true);
                     arrow.transform.localPosition = Place(angle, 1);
                     arrow.transform.localRotation = Quaternion.Euler(0, 0, -(float)angle * Mathf.Rad2Deg + (run.Direction > 0 ? 0 : 180));
@@ -479,7 +517,10 @@ namespace MyFault
                 if (spike.own && !inDanger) alpha = Mathf.Lerp(1, Mathf.Max(0.07f, 1 - Mathf.Max(0, spikeAge[i] - 0.5f) * 1.1f), fade);
                 if (state == GameState.Playing) alpha *= Mathf.Lerp(1, PaleSpike, (float)run.FlipLeft * 5);
                 bool hit = state == GameState.Lost && i == run.HitSpike;
-                sprite.color = Palette.Fade(hit ? Palette.Player : ink, alpha);
+                // The spike that was hit, and all of them after winning, are plain and white.
+                bool plain = look.plain || hit || state == GameState.Won;
+                sprite.sprite = plain ? spikePrefab.sprite : look.spike;
+                sprite.color = Palette.Fade(hit || !plain ? Palette.Player : ink, alpha);
                 sprite.sortingOrder = hit ? HitSpikeOrder : SpikeOrder;
                 spikeAge[i] += dt;
             }
@@ -502,7 +543,7 @@ namespace MyFault
             dotSide[slot] = ToSide(dotSide[slot], dot.side, dt);
             dots[slot].transform.localPosition = Place(dot.angle + ahead, 1 + dotSide[slot] * Offset);
             dots[slot].transform.localScale = new Vector3(size, size, 1);
-            dots[slot].color = Palette.Dot;
+            dots[slot].color = look.dotColor;
         }
 
         void DrawGold(Run run, GameState state, float dt)
@@ -637,6 +678,16 @@ namespace MyFault
                 freeBits.Push(bit.sprite);
                 bits.RemoveAt(i);
             }
+        }
+
+        void RemoveBits()
+        {
+            foreach (Bit bit in bits)
+            {
+                bit.sprite.gameObject.SetActive(false);
+                freeBits.Push(bit.sprite);
+            }
+            bits.Clear();
         }
 
         static Vector3 Place(double angle, float distance) =>

@@ -36,7 +36,7 @@ namespace MyFault
         /// <summary>The star is still possible, or already won.</summary>
         public bool StarPossible => ShieldsUsed == 0 && Run.Taps <= Level.goal;
 
-        /// <summary>Which background colour belongs here, counted from 1.</summary>
+        /// <summary>Which look belongs here, counted from 1.</summary>
         public int World => Endless ? Run.DotsCollected / MyFault.Endless.StageDots + 1 : Levels.WorldOf(Level.number);
 
         /// <summary>True while the main screen covers the game.</summary>

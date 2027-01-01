@@ -11,12 +11,18 @@ namespace MyFault
         // The little player that runs round the play button: seconds per round, and between two jumps.
         const float RoundTime = 3.6f, JumpWait = 1.1f, JumpTime = 0.06f;
 
+        // How wide the ring is in its picture, from the middle of the line to the middle of the line.
+        const float RingSize = 6;
+
         [SerializeField] Game game;
+        [SerializeField] LookList looks;
         [SerializeField] Sounds sounds;
 
         [Header("Main screen")]
-        [SerializeField] Image panel;
+        [SerializeField] GameObject panel;
+        [Tooltip("As wide as the middle of the line.")]
         [SerializeField] RectTransform ring;
+        [SerializeField] Image ringPicture;
         [SerializeField] RectTransform runner;
         [SerializeField] Image runnerBall;
         [SerializeField] Button play;
@@ -86,7 +92,7 @@ namespace MyFault
             // The Android back button arrives as Escape.
             Keyboard keyboard = Keyboard.current;
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) GoBack();
-            if (panel.gameObject.activeSelf) MoveRunner(Time.unscaledDeltaTime);
+            if (panel.activeSelf) MoveRunner(Time.unscaledDeltaTime);
         }
 
         /// <summary>Leaves the level and shows the main screen.</summary>
@@ -109,7 +115,7 @@ namespace MyFault
         {
             LoadLatest();
             game.Paused = true;
-            panel.gameObject.SetActive(true);
+            panel.SetActive(true);
             settingsPanel.SetActive(false);
             ballsScreen.gameObject.SetActive(false);
             languageScreen.gameObject.SetActive(false);
@@ -118,8 +124,12 @@ namespace MyFault
         void LoadLatest()
         {
             game.Load(Progress.Latest);
-            Color color = World;
-            panel.color = playLabel.color = endlessLabel.color = ballsLabel.color = settingsLabel.color = color;
+            LookList.Look look = Look;
+            Color color = look.back;
+            ringPicture.sprite = look.ring;
+            ringPicture.color = look.plain ? Palette.Ink : Color.white;
+            ringPicture.rectTransform.sizeDelta = look.ring.bounds.size * (ring.rect.width / RingSize);
+            playLabel.color = endlessLabel.color = ballsLabel.color = settingsLabel.color = color;
             settingsTitle.color = soundName.color = musicName.color = vibrationName.color = languageName.color = color;
             back.image.color = ballsBack.image.color = language.image.color = languageBack.image.color = color;
             level.text = Words.Get(Levels.Get(Progress.Latest).boss ? "BOSS LEVEL {0}" : "LEVEL {0}", Progress.Latest);
@@ -127,7 +137,10 @@ namespace MyFault
             ShowBall();
         }
 
-        static Color World => Palette.World(Levels.WorldOf(Progress.Latest));
+        LookList.Look Look => looks.Of(Levels.WorldOf(Progress.Latest));
+
+        /// <summary>The colour of the world where the player is.</summary>
+        public Color Color => Look.back;
 
         void ShowBall()
         {
@@ -138,7 +151,7 @@ namespace MyFault
         void Play()
         {
             sounds.Button();
-            panel.gameObject.SetActive(false);
+            panel.SetActive(false);
             game.Paused = false;
         }
 
@@ -151,7 +164,7 @@ namespace MyFault
         void ShowBalls(bool show)
         {
             sounds.Button();
-            if (show) ballsScreen.Open(World);
+            if (show) ballsScreen.Open(Color);
             else ballsScreen.gameObject.SetActive(false);
             ShowBall();
             // The ring behind this screen already shows the chosen ball.
@@ -168,7 +181,7 @@ namespace MyFault
         void ShowLanguages(bool show)
         {
             sounds.Button();
-            if (show) languageScreen.Open(World);
+            if (show) languageScreen.Open(Color);
             else languageScreen.gameObject.SetActive(false);
             settingsPanel.SetActive(!show);
             ShowSwitches();
@@ -213,7 +226,7 @@ namespace MyFault
             if (languageScreen.gameObject.activeSelf) ShowLanguages(false);
             else if (settingsPanel.activeSelf) ShowSettings(false);
             else if (ballsScreen.gameObject.activeSelf) ShowBalls(false);
-            else if (!panel.gameObject.activeSelf) Open();
+            else if (!panel.activeSelf) Open();
             else Application.Quit();
         }
 
@@ -223,7 +236,7 @@ namespace MyFault
             float angle = clock / RoundTime * Mathf.PI * 2;
             float wanted = (int)(clock / JumpWait) % 2 == 0 ? 1 : -1;
             side = Mathf.MoveTowards(side, wanted, dt * 2 / JumpTime);
-            float distance = ring.rect.width / 2 * (0.98f + side * 0.14f);
+            float distance = ring.rect.width / 2 * (1 + side * 0.14f);
             runner.anchoredPosition = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * distance;
             runnerBall.rectTransform.localRotation = Quaternion.Euler(0, 0, -300 * clock);
         }
