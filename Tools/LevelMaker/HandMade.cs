@@ -1,6 +1,6 @@
 using System;
 
-namespace MyFault.Tools
+namespace TapTapOuch.Tools
 {
     /// <summary>The levels made by hand: the first three, which teach the game, and the jokes at the end of many waves.</summary>
     static class HandMade

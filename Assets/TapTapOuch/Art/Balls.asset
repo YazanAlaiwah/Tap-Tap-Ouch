@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 063f4c8e18a8ddf48a339e4bf3383c67, type: 3}
+  m_Name: Balls
+  m_EditorClassIdentifier: TapTapOuch.Game::TapTapOuch.BallList
+  balls:
+  - name: Plain
+    sprite: {fileID: 21300000, guid: 2318d92089e2f844a85432c61e820598, type: 3}
+    trail: {r: 1, g: 1, b: 1, a: 0.4}
+    stars: 0
+    boss: 0
+  - name: Lime
+    sprite: {fileID: 21300000, guid: 18e44aae62670f9428685d03fd9f82ea, type: 3}
+    trail: {r: 0.7137255, g: 0.93333334, b: 0.29803923, a: 0.6}
+    stars: 3
+    boss: 0
+  - name: Smile
+    sprite: {fileID: 21300000, guid: 849b2fa1dde1b4b45b9d53ecc628e396, type: 3}
+    trail: {r: 1, g: 0.8901961, b: 0.41960785, a: 0.6}
+    stars: 8
+    boss: 0
+  - name: Eight
+    sprite: {fileID: 21300000, guid: 067b7210a6837464fb3a8d71e9130310, type: 3}
+    trail: {r: 0.2901961, g: 0.26666668, b: 0.23529412, a: 0.6}
+    stars: 15
+    boss: 0
+  - name: Donut
+    sprite: {fileID: 21300000, guid: 3b200debc1e39924a9adf7ba822a0bca, type: 3}
+    trail: {r: 1, g: 0.6117647, b: 0.79607844, a: 0.6}
+    stars: 25
+    boss: 0
+  - name: Beach
+    sprite: {fileID: 21300000, guid: 5a44e88884acd2a4e997925ded328f8d, type: 3}
+    trail: {r: 1, g: 0.47843137, b: 0.3882353, a: 0.6}
+    stars: 38
+    boss: 0
+  - name: Eye
+    sprite: {fileID: 21300000, guid: 5e5bc9d7d0138684bbfc228daeb04615, type: 3}
+    trail: {r: 0.7490196, g: 0.9529412, b: 0.8862745, a: 0.6}
+    stars: 54
+    boss: 0
+  - name: Cookie
+    sprite: {fileID: 21300000, guid: 3699d1fd26598834cade113eb6cf3244, type: 3}
+    trail: {r: 0.92156863, g: 0.7529412, b: 0.5411765, a: 0.6}
+    stars: 75
+    boss: 0
+  - name: Melon
+    sprite: {fileID: 21300000, guid: 3cbc7685dfaa1f3418204fe0edb7abe5, type: 3}
+    trail: {r: 1, g: 0.5019608, b: 0.5019608, a: 0.6}
+    stars: 100
+    boss: 0
+  - name: Show-off
+    sprite: {fileID: 21300000, guid: f98222a6c22afc448850f5f51ebd100a, type: 3}
+    trail: {r: 1, g: 0.827451, b: 0.3019608, a: 0.6}
+    stars: 130
+    boss: 0
+  - name: Boss
+    sprite: {fileID: 21300000, guid: 1f08b31ef6087b847b21945af4996a65, type: 3}
+    trail: {r: 0.65, g: 0.42, b: 0.96, a: 0.6}
+    stars: 0
+    boss: 100
+  - name: King
+    sprite: {fileID: 21300000, guid: c6196133a1cb62e4fae9b43c1ecdcccd, type: 3}
+    trail: {r: 1, g: 0.79, b: 0.16, a: 0.6}
+    stars: 0
+    boss: 200

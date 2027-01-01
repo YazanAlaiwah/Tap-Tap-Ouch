@@ -1,8 +1,8 @@
-<img src="Assets/MyFault/Art/Icon.png" width="120" alt="The app icon: a ball with a face, poked by a spike">
+<img src="Assets/TapTapOuch/Art/Icon.png" width="120" alt="The app icon: a ball with a face, poked by a spike">
 
 # Tap Tap Ouch
 
-A small one-tap game for phones, made with Unity. (The project folder still has the old name, MyFault.)
+A small one-tap game for phones, made with Unity.
 
 A ball runs round a ring by itself. Tap, and it jumps to the other side of the line, but it leaves a spike where it was. Collect all the blue dots to win. Touch a spike and you lose, and it was probably your own spike.
 
@@ -23,7 +23,7 @@ A ball runs round a ring by itself. Tap, and it jumps to the other side of the l
 
 1. Install **Unity 6000.7.0f1** with Unity Hub. Add **Android Build Support** if you want to make the phone app.
 2. Open this folder in Unity Hub.
-3. Open the scene `Assets/MyFault/Scenes/Game.unity`.
+3. Open the scene `Assets/TapTapOuch/Scenes/Game.unity`.
 4. Choose a portrait size in the Game window, for example 1080 x 2160, and press Play.
 
 Click or press the space bar to tap. On the main screen the space bar presses Play. Escape is the back button of the phone.
@@ -36,7 +36,7 @@ The app is signed with Unity's test key. That is fine for friends, but not for G
 
 ## Make the web version
 
-There is one project for all web sites. Each site has a small file in `Assets/MyFault/Scripts/Game/Sites` and a build profile in `Assets/Settings/Build Profiles`. For now there is only itch.io.
+There is one project for the phone and for all web sites. How that works, how to add a site, and the texts for the pages are in [Publish](Publish/README.md). For now there is only itch.io.
 
 1. Install **Web Build Support** for this Unity version with Unity Hub.
 2. In Unity: **Tap Tap Ouch > Build for itch.io**. The first time takes about 20 minutes. It makes the folder `Builds/itch` and a ZIP to upload next to it.
@@ -51,15 +51,16 @@ When the game has a page, put its address into `Link` in the file of the site. T
 
 | Folder | What is inside |
 |---|---|
-| `Assets/MyFault/Scripts/Core` | The rules. No Unity in here, so the level maker and the tests use the same rules as the game. |
-| `Assets/MyFault/Scripts/Game` | Everything you see and hear: the ring, menus, sounds, languages, saving. |
-| `Assets/MyFault/Resources/levels.json` | The levels. Made by the level maker, so don't change it by hand. |
-| `Assets/MyFault/Resources/daily.json` | The daily levels. Made by the level maker too. |
-| `Assets/MyFault/Resources/texts.json` | Every text in all languages. |
-| `Assets/MyFault/Art`, `Sounds`, `Fonts` | Pictures, sounds and fonts. `Balls.asset` and `Looks.asset` are the lists of balls and looks. |
-| `Assets/MyFault/Plugins/WebGL` | A little JavaScript: sharing and copying the score in a browser. |
+| `Assets/TapTapOuch/Scripts/Core` | The rules. No Unity in here, so the level maker and the tests use the same rules as the game. |
+| `Assets/TapTapOuch/Scripts/Game` | Everything you see and hear: the ring, menus, sounds, languages, saving. |
+| `Assets/TapTapOuch/Resources/levels.json` | The levels. Made by the level maker, so don't change it by hand. |
+| `Assets/TapTapOuch/Resources/daily.json` | The daily levels. Made by the level maker too. |
+| `Assets/TapTapOuch/Resources/texts.json` | Every text in all languages. |
+| `Assets/TapTapOuch/Art`, `Sounds`, `Fonts` | Pictures, sounds and fonts. `Balls.asset` and `Looks.asset` are the lists of balls and looks. |
+| `Assets/TapTapOuch/Plugins/WebGL` | A little JavaScript: sharing and copying the score in a browser. |
 | `Assets/WebGLTemplates/TapTapOuch` | The web page around the game, with the loading bar. |
-| `Assets/MyFault/Tests` | Tests for the rules, the levels, the looks and the texts. |
+| `Assets/TapTapOuch/Tests` | Tests for the rules, the levels, the looks and the texts. |
+| `Publish` | How one project goes to many sites, which version is where, and the texts for their pages. |
 | `Tools/LevelMaker` | Makes the levels and plays them with a robot. |
 | `Tools/MusicMaker` | Makes the music. |
 | `Tools/WebTest` | A small server to try the web version on this computer. |
@@ -93,7 +94,7 @@ Use `Words.Get("The English text")` in the code and add a row with all 10 langua
 ## Before the game goes public
 
 - [ ] Take out the level chooser in the settings. It is only for testing (`TestLevels.cs`).
-- [ ] Choose the final app id. It can never change after the first upload to Google Play.
+- [ ] Check the app id, `com.taptapouch.game`. It can never change after the first upload to Google Play.
 - [ ] Put a real name in "Company Name" in the Player Settings.
 - [ ] Make an own signing key and keep a copy in a safe place.
 - [ ] Let people who speak the languages check the texts, and look at Hindi and Arabic on a real phone.
@@ -101,6 +102,6 @@ Use `Words.Get("The English text")` in the code and add a row with all 10 langua
 
 ## Who made what
 
-- Sounds: [Kenney](https://www.kenney.nl), free to use (CC0). The list is in `Assets/MyFault/Sounds`.
+- Sounds: [Kenney](https://www.kenney.nl), free to use (CC0). The list is in `Assets/TapTapOuch/Sounds`.
 - Fonts: Anton, Fira Sans, Khand and Lalezar, all under the SIL Open Font License. The licences are next to the fonts.
-- Music, pictures, levels and code were made for this game, with a lot of help from AI.
+- Code, pictures, music and texts were made for this game with the help of generative AI: Claude, by Anthropic. The levels come from the level maker in this repo, which is a normal algorithm. The game itself has no AI in it, and it is not connected with or endorsed by Anthropic.

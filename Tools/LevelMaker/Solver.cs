@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace MyFault.Tools
+namespace TapTapOuch.Tools
 {
     /// <summary>A robot player. It finds ways to win and estimates how hard a level is for a person.</summary>
     static class Solver

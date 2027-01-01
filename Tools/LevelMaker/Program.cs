@@ -6,7 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace MyFault.Tools
+namespace TapTapOuch.Tools
 {
     /// <summary>
     /// Makes the 200 levels: 20 waves of 10, each from easy to really hard and then a short or funny one. For each place it invents many levels,
@@ -138,8 +138,8 @@ namespace MyFault.Tools
         {
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
             string root = args.Length > 0 ? args[0] : Directory.GetCurrentDirectory();
-            string resources = Path.Combine(root, "Assets", "MyFault", "Resources");
-            string tests = Path.Combine(root, "Assets", "MyFault", "Tests");
+            string resources = Path.Combine(root, "Assets", "TapTapOuch", "Resources");
+            string tests = Path.Combine(root, "Assets", "TapTapOuch", "Tests");
             if (!Directory.Exists(resources) || !Directory.Exists(tests))
             {
                 Console.Error.WriteLine("Run this from the project folder.");

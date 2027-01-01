@@ -1,5 +1,5 @@
 // Makes the music of the game: 16 bars that repeat without a gap. Everything is calculated here, nothing is sampled.
-// Run from the project folder:  node Tools/MusicMaker/music.js Assets/MyFault/Sounds/Music.wav
+// Run from the project folder:  node Tools/MusicMaker/music.js Assets/TapTapOuch/Sounds/Music.wav
 // It is in G major, because the sounds of the blue dots climb up a G major scale.
 const fs = require('fs');
 
