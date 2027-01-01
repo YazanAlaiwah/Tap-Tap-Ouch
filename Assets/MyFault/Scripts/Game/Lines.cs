@@ -29,6 +29,7 @@ namespace MyFault
             if (run.TimeIsUp) return Words.Get("Boom! Too slow.");
             Spike spike = run.GetSpike(run.HitSpike);
             if (spike.bomb) return Words.Get("You didn't take that bomb.");
+            if (spike.crawl != 0) return Words.Get("You saw it coming.");
             if (!spike.own) return Words.Get("Okay, that one was ours.");
             if (level.goal == 0 && !level.endless) return Words.Get("You had one job: nothing.");
             int pick = Random.Range(0, OwnSpike.Length - 1);
@@ -60,6 +61,7 @@ namespace MyFault
             if (level.spin != 0) things.Add("turning screen");
             if (level.fade) things.Add("fading spikes");
             if (level.flip) things.Add("flipping spikes");
+            if (level.crawl != 0) things.Add("crawling spike");
             if (level.bombs != null) things.Add("bombs");
             if (level.time > 0) things.Add("hurry");
             if (things.Count == 0) return "";

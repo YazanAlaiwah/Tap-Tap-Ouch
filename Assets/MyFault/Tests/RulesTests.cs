@@ -398,6 +398,86 @@ namespace MyFault.Tests
             Assert.Greater(gone, way + 0.5);
         }
 
+        // The spike at 180 crawls, the one at 300 stays.
+        static Level WithCrawler(float crawl, int side = -1)
+        {
+            Level level = Simple(new Spot(90, 1), new Spot(40, 1), new Spot(90, 1), new Spot(40, 1));
+            level.spikes = new[] { new Spot(180, side), new Spot(300, -1) };
+            level.crawl = crawl;
+            return level;
+        }
+
+        [Test]
+        public void OnlyTheFirstSpikeCrawls([Values(0.3f, -0.3f)] float crawl)
+        {
+            var run = new Run(WithCrawler(crawl));
+            RunFor(run, 0.5);
+            Assert.AreEqual(Run.ToRadians(180) + crawl * 0.5, run.GetSpike(0).angle, 0.01);
+            Assert.AreEqual(Run.ToRadians(300), run.GetSpike(1).angle);
+            run.Tap();
+            Assert.AreEqual(0, run.GetSpike(2).crawl);
+        }
+
+        [Test]
+        public void CrawlingSpikeNeverMakesAWallOrCoversADot([Values(0.3f, -0.3f)] float crawl, [Values(1, -1)] int side, [Values(1, 2, 3, 4, 5, 6)] int seed)
+        {
+            Level level = WithCrawler(crawl, side);
+            level.flip = seed % 2 == 0;
+            level.gold = new[] { 1 };
+            level.bombs = new[] { 2 };
+            var random = new System.Random(seed);
+            var run = new Run(level);
+            int turns = 0, way = run.GetSpike(0).crawl;
+            for (int i = 0; i < 40 * Run.StepsPerSecond; i++)
+            {
+                Spike before = run.GetSpike(0);
+                if (i % 60 == 59 && random.NextDouble() < 0.3 && run.Taps < 5) run.Tap();
+                StepResult result = run.Step();
+                if (result == StepResult.Won) break;
+                Spike now = run.GetSpike(0);
+                Assert.AreNotEqual(0, now.crawl);
+                if (now.crawl != way) { turns++; way = now.crawl; }
+                Assert.LessOrEqual(Run.Distance(before.angle, now.angle), 0.3 * Run.StepTime + 1e-6);
+                for (int s = 1; s < run.SpikeCount; s++) OnlyAway(run.GetSpike(s).angle, Run.CrawlRoom, !run.GetSpike(s).gone);
+                OnlyAway(run.NextDot.angle, Run.RunRoom, run.NextDot.there && run.NextDot.side == now.side);
+                OnlyAway(run.Gold.angle, Run.RunRoom, run.GoldSpike >= 0 && run.Gold.side == now.side);
+                OnlyAway(run.Bomb.angle, Run.RunRoom, run.BombLeft > 0 && run.Bomb.side == now.side);
+
+                // Things can appear or move close to it. Then it waits or goes away, but it never comes closer.
+                void OnlyAway(double other, double room, bool there)
+                {
+                    if (there && result == StepResult.None && Run.Distance(now.angle, other) < room)
+                        Assert.GreaterOrEqual(Run.Distance(now.angle, other), Run.Distance(before.angle, other) - 1e-9);
+                }
+            }
+        }
+
+        [Test]
+        public void CrawlingSpikeHurts()
+        {
+            Level level = WithCrawler(-0.3f, 1);
+            level.dots = new[] { new Spot(90, -1) };
+            var run = new Run(level);
+            Assert.AreEqual(StepResult.Lost, RunFor(run, 3));
+            Assert.AreEqual(0, run.HitSpike);
+            Assert.Less(run.Angle, Run.ToRadians(180) - 0.3, "it came closer");
+        }
+
+        [Test]
+        public void CrawlingSpikeComesAndGoesWithItsStage([Values(1, 2)] int seed)
+        {
+            int seen = 0;
+            PlayEndless(new Run(Endless.Stage(0, seed)), seed, (r, result) =>
+            {
+                int crawlers = 0;
+                for (int i = 0; i < r.SpikeCount; i++)
+                    if (!r.GetSpike(i).gone && r.GetSpike(i).crawl != 0) crawlers++;
+                Assert.AreEqual(r.Level.crawl != 0 ? 1 : 0, crawlers);
+                seen += crawlers;
+            });
+            Assert.Greater(seen, 0);
+        }
+
         static Level WithHurry()
         {
             Level level = Simple(new Spot(90, -1), new Spot(330, -1));
@@ -434,6 +514,7 @@ namespace MyFault.Tests
             level.flip = true;
             level.bombs = new[] { 1, 2 };
             level.time = 6;
+            level.crawl = 0.3f;
             var run = new Run(level);
             RunFor(run, 3);
             RunFor(run, 0.2);
@@ -490,7 +571,7 @@ namespace MyFault.Tests
                 int own = 0, oldest = int.MaxValue;
                 for (int i = 0; i < r.SpikeCount; i++)
                 {
-                    if (r.GetSpike(i).gone) continue;
+                    if (r.GetSpike(i).gone || r.GetSpike(i).crawl != 0) continue;
                     own++;
                     oldest = System.Math.Min(oldest, r.GetSpike(i).tap);
                 }

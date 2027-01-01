@@ -45,6 +45,7 @@ namespace MyFault.Tools
                 case 11: return "Every dot flips all spikes.";
                 case 13: return "Two dots. Which one first?";
                 case 16: return "Bomb! Take it before it blows up.";
+                case 18: return "One spike crawls. Watch it.";
                 case 21: return "This dot runs away.";
                 case 23: return "Clouds! Remember your spikes.";
                 case 26: return "Now slow. Now fast.";

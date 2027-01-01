@@ -51,6 +51,9 @@ namespace MyFault
         /// <summary>How fast the blue dots run along the ring, in radians per second. 0 means they stay where they are.</summary>
         public float move;
 
+        /// <summary>How fast the first of the waiting spikes crawls along the ring, in radians per second: more than 0 starts clockwise. 0 means it stays where it is.</summary>
+        public float crawl;
+
         /// <summary>The fast roads on the ring. Null or empty for none.</summary>
         public Road[] roads;
 

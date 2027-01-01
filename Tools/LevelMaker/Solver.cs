@@ -109,16 +109,22 @@ namespace MyFault.Tools
         }
 
         /// <summary>Play these taps exactly. Returns the finished run, or null if it is not a win.</summary>
-        public static Run Replay(Level level, int[] taps, out double secondsOnRoad)
+        public static Run Replay(Level level, int[] taps, out double secondsOnRoad, out double crawled)
         {
             var run = new Run(level);
             int next = 0, stepsOnRoad = 0;
+            double crawler = 0;
+            crawled = 0;
+            if (run.SpikeCount > 0) crawler = run.GetSpike(0).angle;
             StepResult result = StepResult.None;
             while (run.Steps < 60 * Run.StepsPerSecond && result != StepResult.Won && result != StepResult.Lost)
             {
                 while (next < taps.Length && taps[next] <= run.Steps) { run.Tap(); next++; }
                 result = run.Step();
                 if (run.OnRoad) stepsOnRoad++;
+                if (level.crawl == 0) continue;
+                crawled += Math.Abs(run.GetSpike(0).angle - crawler);
+                crawler = run.GetSpike(0).angle;
             }
             secondsOnRoad = stepsOnRoad * Run.StepTime;
             return result == StepResult.Won && next == taps.Length ? run : null;

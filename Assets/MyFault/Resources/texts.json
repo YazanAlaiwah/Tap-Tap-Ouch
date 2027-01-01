@@ -457,6 +457,18 @@
       "de": "springende Stacheln"
     },
     {
+      "en": "crawling spike",
+      "es": "pincho que se arrastra",
+      "pt": "espinho que rasteja",
+      "hi": "रेंगता काँटा",
+      "id": "duri merayap",
+      "ru": "ползучий шип",
+      "ar": "شوكة تزحف",
+      "tr": "sürünen diken",
+      "fr": "pic qui rampe",
+      "de": "kriechender Stachel"
+    },
+    {
       "en": "bombs",
       "es": "bombas",
       "pt": "bombas",
@@ -503,6 +515,18 @@
       "tr": "O diken senindi.",
       "fr": "Ce pic était à toi.",
       "de": "Das war dein Stachel."
+    },
+    {
+      "en": "You saw it coming.",
+      "es": "Lo viste venir.",
+      "pt": "Você viu ele vindo.",
+      "hi": "तुमने उसे आते देखा था।",
+      "id": "Kamu lihat dia datang.",
+      "ru": "Его было видно издалека.",
+      "ar": "رأيتها قادمة.",
+      "tr": "Geldiğini gördün.",
+      "fr": "Tu l'as vu venir.",
+      "de": "Du hast ihn kommen sehen."
     },
     {
       "en": "Your tap. Your fault.",
@@ -1187,6 +1211,18 @@
       "tr": "Bu nokta kaçıyor.",
       "fr": "Ce point s'enfuit.",
       "de": "Dieser Punkt läuft weg."
+    },
+    {
+      "en": "One spike crawls. Watch it.",
+      "es": "Un pincho se arrastra. Vigílalo.",
+      "pt": "Um espinho rasteja. Fique de olho.",
+      "hi": "एक काँटा रेंगता है। उस पर नज़र रखो।",
+      "id": "Satu duri merayap. Awasi dia.",
+      "ru": "Один шип ползёт. Следи за ним.",
+      "ar": "شوكة واحدة تزحف. راقبها.",
+      "tr": "Bir diken sürünüyor. Gözün onda olsun.",
+      "fr": "Un pic rampe. Surveille-le.",
+      "de": "Ein Stachel kriecht. Behalt ihn im Auge."
     },
     {
       "en": "Clouds! Remember your spikes.",

@@ -128,7 +128,7 @@ namespace MyFault.Tests
         // Everything that can make a level special, and the first level where it may come.
         static readonly (string Name, int First, System.Func<Level, bool> In)[] Things =
         {
-            ("fast road", 5, l => Has(l.roads)), ("gold", 7, l => Has(l.gold)), ("flip", 11, l => l.flip), ("two dots", 13, l => l.pair), ("bomb", 16, l => Has(l.bombs)),
+            ("fast road", 5, l => Has(l.roads)), ("gold", 7, l => Has(l.gold)), ("flip", 11, l => l.flip), ("two dots", 13, l => l.pair), ("bomb", 16, l => Has(l.bombs)), ("crawling spike", 18, l => l.crawl != 0),
             ("running dots", 21, l => l.move > 0), ("clouds", 23, l => l.clouds), ("slow and fast", 26, l => l.pulse > 0), ("hurry", 28, l => l.time > 0), ("turn", 30, l => l.turn), ("turning screen", 32, l => l.spin != 0), ("fade", 35, l => l.fade)
         };
 
@@ -167,7 +167,7 @@ namespace MyFault.Tests
             Level boss = Levels.Get(50);
             Assert.AreEqual(3, boss.spikes.Length);
             Assert.GreaterOrEqual(boss.dots.Length, 8);
-            Assert.IsTrue(boss.move > 0 && boss.pulse > 0 && boss.spin != 0 && Has(boss.gold) && boss.flip && Has(boss.bombs));
+            Assert.IsTrue(boss.move > 0 && boss.pulse > 0 && boss.spin != 0 && Has(boss.gold) && boss.flip && Has(boss.bombs) && boss.crawl != 0);
         }
 
         // With clouds the player needs time to see a spike, and spikes that fade or a fast road would be too much.
@@ -215,17 +215,19 @@ namespace MyFault.Tests
         [Test]
         public void NewModsComeBack()
         {
-            int flips = 0, bombs = 0, hurries = 0;
+            int flips = 0, bombs = 0, hurries = 0, crawls = 0;
             for (int number = 1; number <= Levels.Count; number++)
             {
                 Level level = Levels.Get(number);
                 if (level.flip) flips++;
                 if (Has(level.bombs)) bombs++;
                 if (level.time > 0) hurries++;
+                if (level.crawl != 0) crawls++;
             }
             Assert.GreaterOrEqual(flips, 5);
             Assert.GreaterOrEqual(bombs, 5);
             Assert.GreaterOrEqual(hurries, 5);
+            Assert.GreaterOrEqual(crawls, 5);
         }
 
         [Test]
@@ -235,6 +237,16 @@ namespace MyFault.Tests
             if (level.spin == 0) return;
             Assert.That(Mathf.Abs(level.spin), Is.InRange(0.44f, 0.66f));
             Assert.LessOrEqual(level.speed, 2.001f);
+        }
+
+        // Slow enough to see it coming, and never in the clouds, where nobody could see it.
+        [Test]
+        public void CrawlingSpikeIsFair([NUnit.Framework.Range(1, 50)] int number)
+        {
+            Level level = Levels.Get(number);
+            if (level.crawl == 0) return;
+            Assert.That(Mathf.Abs(level.crawl), Is.InRange(0.24f, 0.41f));
+            Assert.IsFalse(level.clouds);
         }
 
         [Test]

@@ -20,11 +20,11 @@ namespace MyFault
 
         // What each stage brings: R fast road, W two fast roads, M running dots, P two blue dots at once, C clouds,
         // S slow and fast, O the ring turns on the screen, T every dot turns the player around, F fading spikes,
-        // V every dot moves the spikes to the other side, X bombs, H hurry.
-        static readonly string[] Plan = { "", "R", "M", "X", "P", "V", "C", "H", "S", "O", "T", "F", "RP", "VX", "CM", "OS", "HR", "W", "PM", "CO", "MX", "RT", "PF" };
+        // V every dot moves the spikes to the other side, X bombs, H hurry, K a crawling spike.
+        static readonly string[] Plan = { "", "R", "M", "X", "P", "K", "V", "C", "H", "S", "O", "T", "F", "RP", "VX", "CM", "OS", "KR", "HR", "W", "PM", "CO", "MX", "KP", "RT", "PF" };
 
         // After the last one it goes on from here.
-        const int Again = 12;
+        const int Again = 13;
 
         /// <param name="stage">Counted from 0.</param>
         /// <param name="player">Where the player is, in degrees. A fast road never starts right under the player.</param>
@@ -50,6 +50,7 @@ namespace MyFault
                     case 'V': level.flip = true; break;
                     case 'X': level.bombs = new[] { stage * StageDots + 2, stage * StageDots + 6 }; break;
                     case 'H': hurry = true; break;
+                    case 'K': level.crawl = stage % 2 == 0 ? 0.3f : -0.3f; break;
                 }
             }
             level.speed = (float)speed;

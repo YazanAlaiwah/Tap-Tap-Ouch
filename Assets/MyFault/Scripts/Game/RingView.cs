@@ -32,11 +32,14 @@ namespace MyFault
         // Spikes swing to the other side of the line, and are pale for as long as they can't hurt. The spikes of a bomb fly along the line.
         const float SwingTime = 0.3f, PaleSpike = 0.3f, FlyTime = 0.22f, SideTime = 0.16f;
 
+        // The crawling spike stretches and sways like a worm, and its eyes look where it goes.
+        const float CrawlPace = 9, CrawlStretch = 0.1f, CrawlSway = 7, EyesSize = 0.15f, EyesHeight = 0.3f;
+
         // In a hurry the number of dots stands on the bomb. From 100 on, in endless mode, it is smaller.
         const float NumberOnBomb = 0.68f, LongNumberOnBomb = 0.5f;
 
         // What is drawn over what. The menus are at 100, over everything.
-        const int SpikeOrder = 3, HitSpikeOrder = 5, TrailOrder = 8, BitOrder = 13;
+        const int SpikeOrder = 3, HitSpikeOrder = 5, EyesOrder = 6, TrailOrder = 8, BitOrder = 13;
 
         [SerializeField] Game game;
         [SerializeField] Camera view;
@@ -47,6 +50,7 @@ namespace MyFault
         [SerializeField] SpriteRenderer[] dots;
         [SerializeField] LineRenderer[] roads;
         [SerializeField] Clouds clouds;
+        [SerializeField] SpriteRenderer eyes;
         [SerializeField] SpriteRenderer goldRim;
         [SerializeField] SpriteRenderer gold;
         [SerializeField] SpriteRenderer goldStar;
@@ -118,7 +122,7 @@ namespace MyFault
             game.GoldTaken += OnGoldTaken;
             game.CloseCall += OnCloseCall;
             game.Tapped += OnTapped;
-            game.StageChanged += LayRoads;
+            game.StageChanged += OnStageChanged;
             game.BombTaken += OnBombTaken;
             game.BombExploded += OnBombExploded;
         }
@@ -131,7 +135,7 @@ namespace MyFault
             game.GoldTaken -= OnGoldTaken;
             game.CloseCall -= OnCloseCall;
             game.Tapped -= OnTapped;
-            game.StageChanged -= LayRoads;
+            game.StageChanged -= OnStageChanged;
             game.BombTaken -= OnBombTaken;
             game.BombExploded -= OnBombExploded;
         }
@@ -171,6 +175,14 @@ namespace MyFault
             backdrop.Show(look);
             ring.sprite = look.ring;
             foreach (SpriteRenderer dot in dots) dot.sprite = look.dot;
+        }
+
+        void OnStageChanged()
+        {
+            LayRoads();
+            // A new crawling spike grows, also where an old spike was before.
+            for (int i = 0; i < spikeAge.Count; i++)
+                if (i < game.Run.SpikeCount && game.Run.GetSpike(i).crawl != 0) spikeAge[i] = 0;
         }
 
         void LayRoads()
@@ -453,11 +465,12 @@ namespace MyFault
 
         void DrawSpikes(Run run, GameState state, Color ink, float dt)
         {
+            eyes.gameObject.SetActive(false);
             for (int i = 0; i < run.SpikeCount; i++)
             {
                 if (i == spikes.Count) spikes.Add(Instantiate(spikePrefab, shaker));
                 Spike spike = run.GetSpike(i);
-                if (i == spikeAge.Count) spikeAge.Add(spike.own ? 0 : 1);
+                if (i == spikeAge.Count) spikeAge.Add(spike.own || game.Endless ? 0 : 1);
                 SpriteRenderer sprite = spikes[i];
                 bool visible = !spike.gone && (state != GameState.Won || i >= burst);
                 sprite.gameObject.SetActive(visible);
@@ -479,6 +492,14 @@ namespace MyFault
                 // The spike that the gold dot would take away is already shaking.
                 bool inDanger = i == run.GoldSpike && state == GameState.Playing;
                 float wiggle = inDanger ? 9 * Mathf.Sin(clock * 38) : 0;
+                bool crawls = spike.crawl != 0 && state != GameState.Won;
+                if (crawls && state == GameState.Playing)
+                {
+                    angle += spike.crawl * Mathf.Abs(game.Level.crawl) * game.Leftover;
+                    grow *= 1 + CrawlStretch * Mathf.Sin(clock * CrawlPace);
+                    wiggle = CrawlSway * Mathf.Sin(clock * CrawlPace * 0.5f);
+                }
+
                 sprite.transform.localPosition = Place(angle, 1);
                 sprite.transform.localRotation = Quaternion.Euler(0, 0, -(float)angle * Mathf.Rad2Deg + (spike.side > 0 ? 0 : 180) + wiggle + swing);
                 sprite.transform.localScale = new Vector3(SpikeWidth * Radius, SpikeLength * Radius * Mathf.Max(0.05f, grow), 1);
@@ -492,8 +513,19 @@ namespace MyFault
                 sprite.sprite = plain ? spikePrefab.sprite : look.spike;
                 sprite.color = Palette.Fade(hit || !plain ? Palette.Player : ink, alpha);
                 sprite.sortingOrder = hit ? HitSpikeOrder : SpikeOrder;
+                if (crawls) DrawEyes(sprite.transform, spike, alpha, grow);
                 spikeAge[i] += dt;
             }
+        }
+
+        void DrawEyes(Transform spike, Spike crawler, float alpha, float grow)
+        {
+            eyes.gameObject.SetActive(true);
+            eyes.transform.localRotation = spike.localRotation;
+            eyes.transform.localPosition = spike.localPosition + spike.localRotation * Vector3.up * (EyesHeight * SpikeLength * Radius * grow);
+            eyes.transform.localScale = Vector3.one * (EyesSize * Radius * Mathf.Clamp01(grow));
+            eyes.flipX = crawler.crawl * crawler.side < 0;
+            eyes.color = Palette.Fade(Color.white, alpha);
         }
 
         void DrawDot(Run run, GameState state, int slot, float dt)

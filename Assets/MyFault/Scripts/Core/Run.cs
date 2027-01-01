@@ -31,6 +31,9 @@ namespace MyFault
 
         /// <summary>Which tap left it, counted from 1. 0 for spikes that were already there.</summary>
         public int tap;
+
+        /// <summary>Which way a crawling spike goes now: 1 is clockwise. 0 for all the others.</summary>
+        public int crawl;
     }
 
     /// <summary>Where a blue or gold dot or a bomb is on the ring.</summary>
@@ -86,6 +89,9 @@ namespace MyFault
 
         // A running dot turns back when it gets this close to a spike on its own side.
         public const double RunRoom = 30 * Math.PI / 180;
+
+        // A crawling spike turns back when it gets this close to another spike, on either side of the line. So it never makes a wall.
+        public const double CrawlRoom = 35 * Math.PI / 180;
 
         // A gold dot sits this far in front of the spike it takes away. The player can just reach it before that spike hurts.
         public const double GoldGap = 24 * Math.PI / 180;
@@ -294,6 +300,7 @@ namespace MyFault
             {
                 foreach (Spot spot in level.spikes)
                     spikes[SpikeCount++] = new Spike { angle = ToRadians(spot.deg), side = spot.side, armed = true };
+                if (SpikeCount > 0) spikes[0].crawl = Math.Sign(level.crawl);
             }
 
             LastDot = default;
@@ -382,6 +389,7 @@ namespace MyFault
 
             grace = Math.Max(0, grace - StepTime);
             Angle += Direction * Speed * StepTime;
+            if (level.crawl != 0) Crawl();
 
             double hit = HitArc + slack;
             bool touching = false;
@@ -435,6 +443,7 @@ namespace MyFault
             {
                 level = Endless.Stage(DotsCollected / Endless.StageDots, level.seed, ToDegrees(Angle), Direction);
                 timeFrom = Steps;
+                ChangeCrawler();
             }
             FillDots(slot);
             if (level.gold != null && Array.IndexOf(level.gold, DotsCollected) >= 0) PlaceGold();
@@ -490,6 +499,49 @@ namespace MyFault
 
             if (!level.endless) return;
             while (DropOldest() >= 0) { }
+        }
+
+        // The crawling spike turns back before anything that it would close or cover. Between two close things it has to wait.
+        void Crawl()
+        {
+            for (int i = 0; i < SpikeCount; i++)
+            {
+                if (spikes[i].crawl == 0 || spikes[i].gone) continue;
+                for (int turns = 0; turns < 2; turns++)
+                {
+                    double next = spikes[i].angle + spikes[i].crawl * Math.Abs(level.crawl) * StepTime;
+                    if (CanCrawl(i, next))
+                    {
+                        spikes[i].angle = next;
+                        break;
+                    }
+                    spikes[i].crawl = -spikes[i].crawl;
+                }
+            }
+        }
+
+        bool CanCrawl(int spike, double next)
+        {
+            int side = spikes[spike].side;
+            for (int i = 0; i < SpikeCount; i++)
+                if (i != spike && !spikes[i].gone && ComesTooClose(spikes[i].angle, CrawlRoom)) return false;
+            foreach (Dot dot in dots)
+                if (dot.there && dot.side == side && ComesTooClose(dot.angle, RunRoom)) return false;
+            return !(GoldSpike >= 0 && Gold.side == side && ComesTooClose(Gold.angle, RunRoom)) && !(BombLeft > 0 && Bomb.side == side && ComesTooClose(Bomb.angle, RunRoom));
+
+            bool ComesTooClose(double other, double room)
+            {
+                double distance = Distance(other, next);
+                return distance < room && distance < Distance(other, spikes[spike].angle);
+            }
+        }
+
+        // In endless mode the crawling spike comes and goes with its stage. It starts on the far side of the ring.
+        void ChangeCrawler()
+        {
+            for (int i = 0; i < SpikeCount; i++)
+                if (spikes[i].crawl != 0) spikes[i].gone = true;
+            if (level.crawl != 0) AddSpike(new Spike { angle = Angle + Math.PI, side = -Side, armed = true, crawl = Math.Sign(level.crawl) });
         }
 
         // Everything on the ring changes sides, except the player. Blue dots that come later look for their place after this.
