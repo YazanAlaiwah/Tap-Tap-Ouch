@@ -1,7 +1,7 @@
 {
     "name": "MyFault.Tests",
     "rootNamespace": "MyFault.Tests",
-    "references": ["MyFault.Core", "MyFault.Game", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "references": ["MyFault.Core", "MyFault.Game", "Unity.TextMeshPro", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

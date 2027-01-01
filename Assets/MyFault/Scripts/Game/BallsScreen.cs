@@ -59,7 +59,7 @@ namespace MyFault
             if (!balls.IsOpen(index))
             {
                 int missing = balls.Get(index).stars - Progress.Stars;
-                bigName.text = missing == 1 ? "1 MORE STAR" : missing + " MORE STARS";
+                bigName.text = missing == 1 ? Words.Get("1 MORE STAR") : Words.Get("{0} MORE STARS", missing);
                 return;
             }
             Progress.ChooseBall(index);
@@ -72,7 +72,7 @@ namespace MyFault
             title.color = stars.color = starIcon.color = bigName.color = color;
             stars.text = $"{Progress.Stars} / {Levels.Count}";
             bigBall.sprite = balls.Chosen.sprite;
-            bigName.text = balls.Chosen.name.ToUpperInvariant();
+            bigName.text = Words.Upper(Words.Get(balls.Chosen.name));
             for (int i = 0; i < buttons.Length; i++)
             {
                 bool open = balls.IsOpen(i);

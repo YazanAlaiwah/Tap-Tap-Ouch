@@ -49,7 +49,14 @@ namespace MyFault
         [SerializeField] TMP_Text vibrationName;
         [SerializeField] Button vibration;
         [SerializeField] TMP_Text vibrationLabel;
+        [SerializeField] TMP_Text languageName;
+        [SerializeField] Button language;
+        [SerializeField] TMP_Text languageLabel;
         [SerializeField] Button back;
+
+        [Header("Languages")]
+        [SerializeField] LanguageScreen languageScreen;
+        [SerializeField] Button languageBack;
 
         float clock, side = 1;
 
@@ -64,7 +71,13 @@ namespace MyFault
             sound.onClick.AddListener(SwitchSound);
             music.onClick.AddListener(SwitchMusic);
             vibration.onClick.AddListener(SwitchVibration);
+            language.onClick.AddListener(() => ShowLanguages(true));
+            languageBack.onClick.AddListener(() => ShowLanguages(false));
+            // Writes the texts behind the language screen again.
+            Words.Changed += LoadLatest;
         }
+
+        void OnDestroy() => Words.Changed -= LoadLatest;
 
         void Start() => Show();
 
@@ -99,6 +112,7 @@ namespace MyFault
             panel.gameObject.SetActive(true);
             settingsPanel.SetActive(false);
             ballsScreen.gameObject.SetActive(false);
+            languageScreen.gameObject.SetActive(false);
         }
 
         void LoadLatest()
@@ -106,8 +120,10 @@ namespace MyFault
             game.Load(Progress.Latest);
             Color color = World;
             panel.color = playLabel.color = endlessLabel.color = ballsLabel.color = settingsLabel.color = color;
-            settingsTitle.color = soundName.color = musicName.color = vibrationName.color = back.image.color = ballsBack.image.color = color;
-            level.text = (Levels.Get(Progress.Latest).boss ? "BOSS LEVEL " : "LEVEL ") + Progress.Latest;
+            settingsTitle.color = soundName.color = musicName.color = vibrationName.color = languageName.color = color;
+            back.image.color = ballsBack.image.color = language.image.color = languageBack.image.color = color;
+            level.text = Words.Get(Levels.Get(Progress.Latest).boss ? "BOSS LEVEL {0}" : "LEVEL {0}", Progress.Latest);
+            languageLabel.text = Words.Language.name;
             ShowBall();
         }
 
@@ -149,6 +165,15 @@ namespace MyFault
             ShowSwitches();
         }
 
+        void ShowLanguages(bool show)
+        {
+            sounds.Button();
+            if (show) languageScreen.Open(World);
+            else languageScreen.gameObject.SetActive(false);
+            settingsPanel.SetActive(!show);
+            ShowSwitches();
+        }
+
         void SwitchSound()
         {
             Settings.Sound = !Settings.Sound;
@@ -179,13 +204,14 @@ namespace MyFault
 
         void Show(Button button, TMP_Text label, bool on)
         {
-            label.text = on ? "ON" : "OFF";
+            label.text = Words.Get(on ? "ON" : "OFF");
             button.image.color = on ? back.image.color : Palette.Off;
         }
 
         void GoBack()
         {
-            if (settingsPanel.activeSelf) ShowSettings(false);
+            if (languageScreen.gameObject.activeSelf) ShowLanguages(false);
+            else if (settingsPanel.activeSelf) ShowSettings(false);
             else if (ballsScreen.gameObject.activeSelf) ShowBalls(false);
             else if (!panel.gameObject.activeSelf) Open();
             else Application.Quit();

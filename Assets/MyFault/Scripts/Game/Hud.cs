@@ -75,14 +75,16 @@ namespace MyFault
             if (wordLeft <= 0) Say("", Tip);
         }
 
-        string Tip => game.Endless ? $"Only your last {game.Level.keep} spikes stay." : game.Level.tip;
+        string Tip => game.Endless ? Words.Get("Only your last {0} spikes stay.", game.Level.keep) : LevelTip;
 
-        void OnGoldTaken(int spike) => SayWord("One spike less!");
-        void OnCloseCall(int spike) => SayWord("Close!");
+        string LevelTip => string.IsNullOrEmpty(game.Level.tip) ? "" : Words.Get(game.Level.tip);
+
+        void OnGoldTaken(int spike) => SayWord(Words.Get("One spike less!"));
+        void OnCloseCall(int spike) => SayWord(Words.Get("Close!"));
 
         void OnShieldTaken(bool isNew)
         {
-            SayWord(isNew ? "One more shield!" : "Shields are full!");
+            SayWord(Words.Get(isNew ? "One more shield!" : "Shields are full!"));
             Paint();
         }
 
@@ -105,8 +107,8 @@ namespace MyFault
             switch (state)
             {
                 case GameState.Ready:
-                    if (run.Steps == 0) Say(level.boss ? "BOSS! Tap to start" : "Tap to start", game.Endless ? "How far can you go?" : level.tip);
-                    else Say("Tap to go on", game.ShieldsUsed > 0 ? ShieldsLeft : "");
+                    if (run.Steps == 0) Say(Words.Get(level.boss ? "BOSS! Tap to start" : "Tap to start"), game.Endless ? Words.Get("How far can you go?") : LevelTip);
+                    else Say(Words.Get("Tap to go on"), game.ShieldsUsed > 0 ? ShieldsLeft : "");
                     starsBefore = Progress.Stars;
                     break;
                 case GameState.Playing:
@@ -116,28 +118,28 @@ namespace MyFault
                     ShowLoss(level, run);
                     break;
                 case GameState.Won:
-                    string cheer = level.boss ? "BOSS DOWN!" : $"Level {level.number} clear!";
+                    string cheer = level.boss ? Words.Get("BOSS DOWN!") : Words.Get("Level {0} clear!", level.number);
                     Say(cheer, Lines.Won(level, run.Taps, game.ShieldsUsed > 0, NewBall(), level.number == Levels.Count));
                     break;
             }
             Paint();
         }
 
-        static string ShieldsLeft => Progress.Shields == 1 ? "1 shield left." : Progress.Shields + " shields left.";
+        static string ShieldsLeft => Progress.Shields == 1 ? Words.Get("1 shield left.") : Words.Get("{0} shields left.", Progress.Shields);
 
         void ShowLoss(Level level, Run run)
         {
-            string line = Lines.Lost(level, run.GetSpike(run.HitSpike).own);
+            string line = Lines.Lost(level, run.GetSpike(run.HitSpike).own), again = Words.Get("Tap to try again.");
             if (game.Endless)
             {
                 int missing = Progress.BestEndless - run.DotsCollected;
-                if (game.NewBest) line = "New best!";
-                else if (missing <= CloseToBest && run.DotsCollected >= GoodRun) line = "So close!";
-                string best = game.NewBest ? "" : $" Your best is {Progress.BestEndless}.";
-                Say(line, $"{Lines.Dots(run.DotsCollected)}.{best} Tap to try again.");
+                if (game.NewBest) line = Words.Get("New best!");
+                else if (missing <= CloseToBest && run.DotsCollected >= GoodRun) line = Words.Get("So close!");
+                string best = game.NewBest ? "" : Words.Get("Your best is {0}.", Progress.BestEndless) + " ";
+                Say(line, $"{Lines.Dots(run.DotsCollected)} {best}{again}");
             }
-            else if (run.DotsLeft == 1) Say("So close!", "Only 1 dot was left. Tap to try again.");
-            else Say(line, "Tap to try again.");
+            else if (run.DotsLeft == 1) Say(Words.Get("So close!"), Words.Get("Only 1 dot was left.") + " " + again);
+            else Say(line, again);
         }
 
         // The name of the ball that the last star unlocked, or null.
@@ -153,7 +155,7 @@ namespace MyFault
             bool won = state == GameState.Won;
             Color ink = won ? Palette.WonInk : Palette.Ink;
             Color onInk = won ? Palette.Won : state == GameState.Lost ? Palette.Lost : Palette.World(game.World);
-            levelName.text = game.Endless ? "ENDLESS" : game.Level.boss ? "BOSS" : "LEVEL " + game.Level.number;
+            levelName.text = game.Endless ? Words.Get("ENDLESS") : game.Level.boss ? Words.Get("BOSS") : Words.Get("LEVEL {0}", game.Level.number);
             levelName.color = big.color = small.color = taps.color = ink;
             homeButton.image.color = skipButton.image.color = shieldButton.image.color = ink;
             homeLabel.color = skipLabel.color = shieldLabel.color = shieldIcon.color = onInk;
@@ -177,7 +179,7 @@ namespace MyFault
         {
             if (game.Endless)
             {
-                taps.text = "BEST " + Progress.BestEndless;
+                taps.text = Words.Get("BEST {0}", Progress.BestEndless);
                 taps.alpha = 1;
                 return;
             }

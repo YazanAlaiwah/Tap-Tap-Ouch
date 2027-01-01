@@ -48,6 +48,7 @@ namespace MyFault
         [SerializeField] SpriteRenderer bubble;
         [SerializeField] BallList balls;
         [SerializeField] TMP_Text number;
+        [SerializeField] Translator translator;
         [SerializeField] SpriteRenderer winStar;
         [SerializeField] SpriteRenderer spikePrefab;
         [SerializeField] SpriteRenderer arrowPrefab;
@@ -284,6 +285,8 @@ namespace MyFault
             if (shownNumber != count)
             {
                 shownNumber = count;
+                // Numbers look the same in every language.
+                translator.Style(number, won ? Words.Language : Words.Languages[0]);
                 number.text = won ? Lines.Cheer(game.Level) : count.ToString();
             }
             float pop = won ? Ease.OutBack(winAge / WinPopTime) : 1;

@@ -37,7 +37,7 @@ namespace MyFault
         void Paint()
         {
             Color color = Palette.World(Levels.WorldOf(Progress.Latest));
-            level.text = "LEVEL " + Progress.Latest;
+            level.text = Words.Get("LEVEL {0}", Progress.Latest);
             level.color = color;
             foreach (Button button in buttons) button.image.color = color;
         }

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace MyFault
 {
-    /// <summary>The short lines shown when the player loses or wins.</summary>
+    /// <summary>The short lines shown when the player loses or wins, in the language of the player.</summary>
     [AutoStaticsCleanup]
     public static partial class Lines
     {
@@ -26,24 +26,24 @@ namespace MyFault
 
         public static string Lost(Level level, bool ownSpike)
         {
-            if (!ownSpike) return "Okay, that one was ours.";
-            if (level.goal == 0 && !level.endless) return "You had one job: nothing.";
+            if (!ownSpike) return Words.Get("Okay, that one was ours.");
+            if (level.goal == 0 && !level.endless) return Words.Get("You had one job: nothing.");
             int pick = Random.Range(0, OwnSpike.Length - 1);
             if (pick >= last && last >= 0) pick++;
             last = pick;
-            return OwnSpike[pick];
+            return Words.Get(OwnSpike[pick]);
         }
 
         public static string Won(Level level, int taps, bool shieldUsed, string newBall, bool lastLevel)
         {
-            string next = lastLevel ? "That was the last one. For now." : "Tap for the next one.";
-            if (shieldUsed) return "No star with a shield. " + next;
-            if (taps > level.goal) return $"{Taps(taps)}. The star needs {level.goal}. {next}";
-            return newBall == null ? "You got the star! " + next : $"New ball: {newBall}! Look in BALLS.";
+            string next = Words.Get(lastLevel ? "That was the last one. For now." : "Tap for the next one.");
+            if (shieldUsed) return Words.Get("No star with a shield.") + " " + next;
+            if (taps > level.goal) return Taps(taps) + " " + Words.Get("The star needs {0}.", level.goal) + " " + next;
+            return newBall == null ? Words.Get("You got the star!") + " " + next : Words.Get("New ball: {0}! Look in BALLS.", Words.Get(newBall));
         }
 
         /// <summary>The big word in the ring after winning without the star.</summary>
-        public static string Cheer(Level level) => level.boss ? "WOW!" : Nice[level.number % Nice.Length];
+        public static string Cheer(Level level) => Words.Get(level.boss ? "WOW!" : Nice[level.number % Nice.Length]);
 
         /// <summary>What is new in this stage of endless mode.</summary>
         public static string Stage(Level level)
@@ -58,12 +58,12 @@ namespace MyFault
             if (level.spin != 0) things.Add("turning screen");
             if (level.fade) things.Add("fading spikes");
             if (things.Count == 0) return "";
-            string text = string.Join(" + ", things);
-            return char.ToUpperInvariant(text[0]) + text.Substring(1) + "!";
+            string text = string.Join(" + ", things.ConvertAll(Words.Get));
+            return Words.Get("{0}!", Words.Upper(text.Substring(0, 1)) + text.Substring(1));
         }
 
-        public static string Dots(int count) => count == 1 ? "1 dot" : count + " dots";
+        public static string Dots(int count) => count == 1 ? Words.Get("1 dot.") : Words.Get("{0} dots.", count);
 
-        static string Taps(int count) => count == 1 ? "1 tap" : count + " taps";
+        static string Taps(int count) => count == 1 ? Words.Get("1 tap.") : Words.Get("{0} taps.", count);
     }
 }
