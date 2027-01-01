@@ -8,6 +8,9 @@ namespace MyFault
         // A major scale in semitones. Every dot in a level sounds one note higher than the one before.
         static readonly int[] Scale = { 0, 2, 4, 5, 7, 9, 11 };
 
+        // A bomb ticks, and a fuse when its time is nearly over. The ticks get faster: seconds between two of them.
+        const float SlowTick = 0.42f, FastTick = 0.13f, FuseTicksFrom = 0.4f;
+
         [SerializeField] Game game;
 
         [Tooltip("More than one, so a new sound doesn't cut off the last one.")]
@@ -32,8 +35,11 @@ namespace MyFault
         [SerializeField, Range(0, 1)] float hitVolume = 0.7f;
         [SerializeField, Range(0, 1)] float jingleVolume = 0.85f;
         [SerializeField, Range(0, 1)] float buttonVolume = 0.5f;
+        [SerializeField, Range(0, 1)] float tickVolume = 0.3f;
+        [SerializeField, Range(0, 1)] float boomVolume = 1;
 
         int next;
+        float tickWait;
 
         void Awake() => Settings.Apply();
 
@@ -47,6 +53,8 @@ namespace MyFault
             game.ShieldTaken += OnShieldTaken;
             game.ShieldUsed += OnShieldUsed;
             game.StageChanged += OnStageChanged;
+            game.BombTaken += OnBombTaken;
+            game.BombExploded += OnBombExploded;
         }
 
         void OnDisable()
@@ -59,6 +67,19 @@ namespace MyFault
             game.ShieldTaken -= OnShieldTaken;
             game.ShieldUsed -= OnShieldUsed;
             game.StageChanged -= OnStageChanged;
+            game.BombTaken -= OnBombTaken;
+            game.BombExploded -= OnBombExploded;
+        }
+
+        void Update()
+        {
+            if (game.State != GameState.Playing || game.Paused) return;
+            float fuse = (float)game.Run.TimeLeft / FuseTicksFrom, bomb = (float)game.Run.BombLeft;
+            float left = bomb > 0 ? Mathf.Min(bomb, fuse) : fuse;
+            tickWait -= Time.deltaTime;
+            if (left >= 1 || tickWait > 0) return;
+            tickWait = Mathf.Lerp(FastTick, SlowTick, left);
+            Play(tap, tickVolume, 1.9f);
         }
 
         public void Button() => Play(button, buttonVolume, 1);
@@ -76,6 +97,9 @@ namespace MyFault
             Play(hit, hitVolume, 1.3f);
             Play(gold, goldVolume, 0.5f);
         }
+
+        void OnBombTaken() => Play(gold, goldVolume, 0.84f);
+        void OnBombExploded() => Play(hit, boomVolume, 0.5f);
 
         void OnStageChanged() => Play(star, 0.5f * jingleVolume, 1);
 
@@ -97,7 +121,8 @@ namespace MyFault
                     OnTapped();
                     break;
                 case GameState.Lost:
-                    Play(hit, hitVolume, 0.8f);
+                    if (game.Run.TimeIsUp) OnBombExploded();
+                    else Play(hit, hitVolume, 0.8f);
                     Play(lose, jingleVolume, 1);
                     break;
                 case GameState.Won:

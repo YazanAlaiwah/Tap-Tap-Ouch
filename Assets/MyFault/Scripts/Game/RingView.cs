@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace MyFault
 {
-    /// <summary>Draws the ring, the player, the dots, the spikes, the fast roads and the clouds, and the show after winning.</summary>
+    /// <summary>Draws the ring, the player, the dots, the spikes, the fast roads, the bombs and the clouds, and the show after winning.</summary>
     public sealed class RingView : MonoBehaviour
     {
         // Sizes compared to the ring's radius.
@@ -27,6 +27,12 @@ namespace MyFault
         const float BurstWait = 0.035f, WinTurnTime = 0.9f, WinPopTime = 0.45f, WinStarSize = 0.78f, BitFall = 7;
         const int Confetti = 44, BossConfetti = 90;
 
+        // Spikes swing to the other side of the line, and are pale for as long as they can't hurt. The spikes of a bomb fly along the line.
+        const float SwingTime = 0.3f, PaleSpike = 0.3f, FlyTime = 0.22f, SideTime = 0.16f;
+
+        // In a hurry the number of dots stands on the bomb. From 100 on, in endless mode, it is smaller.
+        const float NumberOnBomb = 0.68f, LongNumberOnBomb = 0.5f;
+
         // What is drawn over what. The menus are at 100, over everything.
         const int SpikeOrder = 3, HitSpikeOrder = 5, TrailOrder = 8, BitOrder = 13;
 
@@ -43,6 +49,8 @@ namespace MyFault
         [SerializeField] SpriteRenderer shieldRim;
         [SerializeField] SpriteRenderer shield;
         [SerializeField] SpriteRenderer shieldPicture;
+        [SerializeField] Bomb bomb;
+        [SerializeField] Bomb bigBomb;
         [SerializeField] SpriteRenderer playerRim;
         [SerializeField] SpriteRenderer playerCore;
         [SerializeField] SpriteRenderer bubble;
@@ -78,11 +86,11 @@ namespace MyFault
         readonly List<Bit> bits = new List<Bit>();
         readonly Stack<SpriteRenderer> freeBits = new Stack<SpriteRenderer>();
         readonly List<SpriteRenderer> arrows = new List<SpriteRenderer>();
-        float[] dotAge;
+        float[] dotAge, dotSide;
         int[] dotNumber;
 
         float shake, bump, flash, goldAge, shieldAge, clock, clearSky = 1, gapLead, side = 1, fade, roadAge;
-        float turned, winAge, rolled;
+        float turned, winAge, rolled, flipAge, goldSide, shieldSide, bombSide, sparkWait;
         double turnedAt;
         int closeSpike = -1, burst;
         Color trailColor;
@@ -96,6 +104,7 @@ namespace MyFault
         {
             dotAge = new float[dots.Length];
             dotNumber = new int[dots.Length];
+            dotSide = new float[dots.Length];
             for (int i = 0; i < TrailLength; i++) trail[i] = Instantiate(bitPrefab, shaker);
             foreach (SpriteRenderer sprite in trail) sprite.gameObject.SetActive(false);
         }
@@ -111,6 +120,8 @@ namespace MyFault
             game.ShieldTaken += OnShieldTaken;
             game.ShieldUsed += OnShieldUsed;
             game.StageChanged += LayRoads;
+            game.BombTaken += OnBombTaken;
+            game.BombExploded += OnBombExploded;
         }
 
         void OnDisable()
@@ -124,6 +135,8 @@ namespace MyFault
             game.ShieldTaken -= OnShieldTaken;
             game.ShieldUsed -= OnShieldUsed;
             game.StageChanged -= LayRoads;
+            game.BombTaken -= OnBombTaken;
+            game.BombExploded -= OnBombExploded;
         }
 
         void OnLevelLoaded()
@@ -137,6 +150,9 @@ namespace MyFault
             goldAge = shieldAge = fade = 0;
             shake = bump = flash = 0;
             turned = winAge = 0;
+            flipAge = SwingTime;
+            bomb.Hide();
+            bigBomb.Hide();
             turnedAt = 0;
             burst = 0;
             closeSpike = -1;
@@ -171,6 +187,11 @@ namespace MyFault
             {
                 shake = 1;
                 Burst(game.Run.Angle, game.Run.Side, Palette.Player, 18);
+                if (!game.Run.TimeIsUp) return;
+                BurstAt(Vector2.zero, Palette.Ink, 34, 2);
+                BurstAt(Vector2.zero, Palette.Player, 22, 2);
+                flash = 1;
+                closeSpike = -1;
             }
             else if (state == GameState.Won)
             {
@@ -200,16 +221,45 @@ namespace MyFault
         // The spike breaks into pieces, and the player is back.
         void OnShieldUsed(int index)
         {
+            trailCount = 0;
+            if (index < 0)
+            {
+                BurstAt(Vector2.zero, Palette.Shield, 20, 1.4f);
+                return;
+            }
+
             Spike spike = game.Run.GetSpike(index);
             Burst(spike.angle, spike.side, Palette.Ink, 14);
             Burst(spike.angle, spike.side, Palette.Shield, 10);
-            trailCount = 0;
+        }
+
+        void OnBombTaken()
+        {
+            bump = 1;
+            Burst(game.Run.Bomb.angle, game.Run.Bomb.side, Palette.Ink, 8);
+            Burst(game.Run.Bomb.angle, game.Run.Bomb.side, Palette.Player, 12);
+        }
+
+        void OnBombExploded()
+        {
+            Run run = game.Run;
+            shake = 0.7f;
+            flash = 0.7f;
+            closeSpike = -1;
+            for (int i = 0; i < run.BombSpikeCount; i++)
+            {
+                int spike = run.GetBombSpike(i);
+                if (spike < spikeAge.Count) spikeAge[spike] = 0;
+            }
+            Burst(run.Bomb.angle, run.Bomb.side, Palette.Ink, 22);
+            Burst(run.Bomb.angle, run.Bomb.side, Palette.Player, 14);
         }
 
         void OnDotCollected(int index)
         {
             bump = 1;
             bool last = game.Run.DotsLeft == 0;
+            if (game.Level.flip && !last) flipAge = 0;
             Burst(game.Run.LastDot.angle, game.Run.LastDot.side, last ? Palette.WonInk : Palette.Dot, last ? 26 : 10);
         }
 
@@ -243,6 +293,7 @@ namespace MyFault
             for (int i = 0; i < dotAge.Length; i++) dotAge[i] += dt;
             if (state == GameState.Won) winAge += dt;
             roadAge += dt;
+            flipAge += dt;
             fade = Mathf.MoveTowards(fade, game.Level.fade && state == GameState.Playing ? 1 : 0, dt * 2.5f);
             shake = Mathf.Max(0, shake - dt / shakeTime);
             bump = Mathf.Max(0, bump - dt * 4.5f);
@@ -264,14 +315,16 @@ namespace MyFault
             ring.color = ink;
             gold.color = Palette.Gold(game.World);
 
+            DrawBigBomb(run, state, dt);
             DrawMiddle(run, state, ink);
             DrawRoads();
             DrawArrows(run, state);
             if (state == GameState.Won) BurstSpikes(run);
             DrawSpikes(run, state, ink, dt);
-            for (int i = 0; i < dots.Length; i++) DrawDot(run, state, i);
+            for (int i = 0; i < dots.Length; i++) DrawDot(run, state, i, dt);
             DrawGold(run, state, dt);
             DrawShield(run, state, dt);
+            DrawBomb(run, state, dt);
             DrawPlayer(run, state, ink, dt);
             DrawClouds(run, state, dt);
             DrawBits(dt);
@@ -291,8 +344,9 @@ namespace MyFault
             }
             float pop = won ? Ease.OutBack(winAge / WinPopTime) : 1;
             number.gameObject.SetActive(!starWon);
-            number.color = ink;
-            number.transform.localScale = Vector3.one * (won ? pop * 0.42f : 1 + bump * 0.18f);
+            bool onBomb = bigBomb.gameObject.activeSelf;
+            number.color = onBomb ? Palette.Player : ink;
+            number.transform.localScale = Vector3.one * (won ? pop * 0.42f : (1 + bump * 0.18f) * (!onBomb ? 1 : count < 100 ? NumberOnBomb : LongNumberOnBomb));
             number.transform.rotation = Quaternion.identity;
             winStar.gameObject.SetActive(starWon);
             if (!starWon) return;
@@ -300,6 +354,39 @@ namespace MyFault
             winStar.transform.localScale = Vector3.one * (WinStarSize * Radius * pop * (1 + 0.04f * Mathf.Sin(clock * 5)));
             winStar.transform.rotation = Quaternion.Euler(0, 0, 8 * Mathf.Sin(clock * 3));
         }
+
+        // The fuse burns as long as the player has time, and the sparks fly.
+        void DrawBigBomb(Run run, GameState state, float dt)
+        {
+            if (game.Level.time <= 0 || state == GameState.Won || run.TimeIsUp)
+            {
+                bigBomb.Hide();
+                return;
+            }
+
+            bool burning = state == GameState.Playing;
+            bigBomb.Draw((float)run.TimeLeft, burning, clock, dt);
+            sparkWait -= dt;
+            if (!burning || sparkWait > 0) return;
+            sparkWait = 0.05f;
+            BurstAt(bigBomb.transform.position + bigBomb.transform.rotation * bigBomb.Spark, Random.value < 0.5f ? Palette.Player : Palette.Lost, 1, 0.45f);
+        }
+
+        void DrawBomb(Run run, GameState state, float dt)
+        {
+            if (run.BombLeft <= 0 || state != GameState.Playing)
+            {
+                bomb.Hide();
+                return;
+            }
+
+            bombSide = bomb.gameObject.activeSelf ? ToSide(bombSide, run.Bomb.side, dt) : run.Bomb.side;
+            bomb.transform.localPosition = Place(run.Bomb.angle, 1 + bombSide * Offset);
+            bomb.Draw((float)run.BombLeft, true, clock, dt);
+        }
+
+        // Dots move over when everything changes sides.
+        static float ToSide(float shown, int side, float dt) => Mathf.MoveTowards(shown, side, dt * 2 / SideTime);
 
         void DrawRoads()
         {
@@ -370,15 +457,27 @@ namespace MyFault
                 float grow = Ease.OutBack(spikeAge[i] / spikeGrowTime);
                 if (i == closeSpike) grow += 0.35f * flash;
 
+                // After a flip the spike comes over from the other side.
+                float swing = spikeAge[i] >= flipAge ? 180 * run.Direction * (1 - Ease.OutBack(flipAge / SwingTime)) : 0;
+
+                // After an explosion it comes from where the bomb was.
+                double angle = spike.angle;
+                if (spike.bomb && spikeAge[i] < FlyTime)
+                {
+                    double way = System.Math.IEEERemainder(run.Bomb.angle - angle, Run.Tau);
+                    angle += way * (1 - Ease.OutCubic(spikeAge[i] / FlyTime));
+                }
+
                 // The spike that the gold dot would take away is already shaking.
                 bool inDanger = i == run.GoldSpike && state == GameState.Playing;
                 float wiggle = inDanger ? 9 * Mathf.Sin(clock * 38) : 0;
-                sprite.transform.localPosition = Place(spike.angle, 1);
-                sprite.transform.localRotation = Quaternion.Euler(0, 0, -(float)spike.angle * Mathf.Rad2Deg + (spike.side > 0 ? 0 : 180) + wiggle);
+                sprite.transform.localPosition = Place(angle, 1);
+                sprite.transform.localRotation = Quaternion.Euler(0, 0, -(float)angle * Mathf.Rad2Deg + (spike.side > 0 ? 0 : 180) + wiggle + swing);
                 sprite.transform.localScale = new Vector3(SpikeWidth * Radius, SpikeLength * Radius * Mathf.Max(0.05f, grow), 1);
 
                 float alpha = 1;
                 if (spike.own && !inDanger) alpha = Mathf.Lerp(1, Mathf.Max(0.07f, 1 - Mathf.Max(0, spikeAge[i] - 0.5f) * 1.1f), fade);
+                if (state == GameState.Playing) alpha *= Mathf.Lerp(1, PaleSpike, (float)run.FlipLeft * 5);
                 bool hit = state == GameState.Lost && i == run.HitSpike;
                 sprite.color = Palette.Fade(hit ? Palette.Player : ink, alpha);
                 sprite.sortingOrder = hit ? HitSpikeOrder : SpikeOrder;
@@ -386,7 +485,7 @@ namespace MyFault
             }
         }
 
-        void DrawDot(Run run, GameState state, int slot)
+        void DrawDot(Run run, GameState state, int slot, float dt)
         {
             Dot dot = slot < run.DotSlots ? run.GetDot(slot) : default;
             bool visible = state != GameState.Won && dot.there;
@@ -395,11 +494,13 @@ namespace MyFault
             {
                 dotNumber[slot] = dot.number;
                 dotAge[slot] = 0;
+                dotSide[slot] = dot.side;
             }
             if (!visible) return;
             float size = DotSize * Radius * Ease.OutBack(dotAge[slot] / 0.2f) * (1 + 0.06f * Mathf.Sin(clock * 7 + slot * 2));
             double ahead = state == GameState.Playing ? dot.direction * game.Level.move * game.Leftover : 0;
-            dots[slot].transform.localPosition = Place(dot.angle + ahead, 1 + dot.side * Offset);
+            dotSide[slot] = ToSide(dotSide[slot], dot.side, dt);
+            dots[slot].transform.localPosition = Place(dot.angle + ahead, 1 + dotSide[slot] * Offset);
             dots[slot].transform.localScale = new Vector3(size, size, 1);
             dots[slot].color = Palette.Dot;
         }
@@ -407,19 +508,21 @@ namespace MyFault
         void DrawGold(Run run, GameState state, float dt)
         {
             bool there = run.GoldSpike >= 0 && state == GameState.Playing;
+            goldSide = goldAge > 0 ? ToSide(goldSide, run.Gold.side, dt) : run.Gold.side;
             goldAge = there ? goldAge + dt : 0;
-            DrawCoin(goldRim, gold, goldStar, run.Gold, there, run.GoldLeft, goldAge);
+            DrawCoin(goldRim, gold, goldStar, Place(run.Gold.angle, 1 + goldSide * Offset), there, run.GoldLeft, goldAge);
         }
 
         void DrawShield(Run run, GameState state, float dt)
         {
             bool there = run.ShieldLeft > 0 && state == GameState.Playing;
+            shieldSide = shieldAge > 0 ? ToSide(shieldSide, run.Shield.side, dt) : run.Shield.side;
             shieldAge = there ? shieldAge + dt : 0;
-            DrawCoin(shieldRim, shield, shieldPicture, run.Shield, there, run.ShieldLeft, shieldAge);
+            DrawCoin(shieldRim, shield, shieldPicture, Place(run.Shield.angle, 1 + shieldSide * Offset), there, run.ShieldLeft, shieldAge);
         }
 
         // A coin that starts to blink when its time is nearly over. Its picture always stands upright.
-        void DrawCoin(SpriteRenderer rim, SpriteRenderer coin, SpriteRenderer picture, Dot dot, bool there, double left, float age)
+        void DrawCoin(SpriteRenderer rim, SpriteRenderer coin, SpriteRenderer picture, Vector3 place, bool there, double left, float age)
         {
             bool visible = there && (left > 0.3 || Mathf.Sin(clock * 45) > -0.3f);
             rim.gameObject.SetActive(visible);
@@ -427,7 +530,7 @@ namespace MyFault
             picture.gameObject.SetActive(visible);
             if (!visible) return;
             Vector3 size = Vector3.one * (Radius * Ease.OutBack(age / 0.2f) * (1 + 0.09f * Mathf.Sin(clock * 11)));
-            rim.transform.localPosition = coin.transform.localPosition = picture.transform.localPosition = Place(dot.angle, 1 + dot.side * Offset);
+            rim.transform.localPosition = coin.transform.localPosition = picture.transform.localPosition = place;
             rim.transform.localScale = size * CoinRimSize;
             coin.transform.localScale = size * CoinSize;
             picture.transform.localScale = size * CoinPictureSize;
@@ -483,11 +586,15 @@ namespace MyFault
 
         void Burst(double angle, int spotSide, Color color, int count)
         {
-            Vector3 place = shaker.localRotation * Place(angle, 1 + spotSide * Offset);
+            BurstAt(shaker.localRotation * Place(angle, 1 + spotSide * Offset), color, count, 1);
+        }
+
+        void BurstAt(Vector2 place, Color color, int count, float speed)
+        {
             for (int i = 0; i < count; i++)
             {
                 float direction = Random.value * Mathf.PI * 2;
-                Throw(place, color, new Vector2(Mathf.Cos(direction), Mathf.Sin(direction)) * Random.Range(1.4f, 5.6f), Random.Range(0.09f, 0.28f), 1, 0);
+                Throw(place, color, new Vector2(Mathf.Cos(direction), Mathf.Sin(direction)) * (speed * Random.Range(1.4f, 5.6f)), Random.Range(0.09f, 0.28f), 1, 0);
             }
         }
 

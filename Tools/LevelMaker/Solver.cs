@@ -176,12 +176,12 @@ namespace MyFault.Tools
 
         /// <summary>
         /// Plays like someone without a plan: jumps for the next dot and away from spikes, sometimes early and sometimes late.
-        /// Tells how often this player wins, and how often a gold or shield dot really shows up when it should.
+        /// Tells how often this player wins, and how often a gold dot, a shield dot or a bomb really shows up when it should.
         /// Those are 0 if this player never gets that far.
         /// </summary>
-        public static (double Wins, double Gold, double Shield) PlayWithoutPlan(Level level, int tries, int seed)
+        public static (double Wins, double Gold, double Shield, double Bomb) PlayWithoutPlan(Level level, int tries, int seed)
         {
-            int goldDue = 0, goldShown = 0, shieldDue = 0, shieldShown = 0, won = 0;
+            int goldDue = 0, goldShown = 0, shieldDue = 0, shieldShown = 0, bombDue = 0, bombShown = 0, won = 0;
             for (int t = 0; t < tries; t++)
             {
                 StepResult end = Improvise(new Run(level), 40, seed + t, run =>
@@ -196,10 +196,15 @@ namespace MyFault.Tools
                         shieldDue++;
                         if (run.ShieldLeft > 0) shieldShown++;
                     }
+                    if (level.bombs != null && Array.IndexOf(level.bombs, run.DotsCollected) >= 0)
+                    {
+                        bombDue++;
+                        if (run.BombLeft > 0) bombShown++;
+                    }
                 });
                 if (end == StepResult.Won) won++;
             }
-            return (won / (double)tries, Share(goldShown, goldDue), Share(shieldShown, shieldDue));
+            return (won / (double)tries, Share(goldShown, goldDue), Share(shieldShown, shieldDue), Share(bombShown, bombDue));
 
             double Share(int shown, int due) => due < tries / 4 ? 0 : shown / (double)due;
         }
@@ -220,7 +225,10 @@ namespace MyFault.Tools
             StepResult result = StepResult.None;
             while (run.Steps < seconds * Run.StepsPerSecond && result != StepResult.Won && result != StepResult.Lost)
             {
-                bool wants = run.NextDot.side != run.Side && Run.Ahead(run.Angle, run.NextDot.angle, run.Direction) < early || SpikeAhead(run, dodge);
+                // A bomb that waits nearer than the blue dot comes first.
+                Dot next = run.NextDot;
+                if (run.BombLeft > 0 && Run.Ahead(run.Angle, run.Bomb.angle, run.Direction) < Run.Ahead(run.Angle, next.angle, run.Direction)) next = run.Bomb;
+                bool wants = next.side != run.Side && Run.Ahead(run.Angle, next.angle, run.Direction) < early || SpikeAhead(run, dodge);
                 if (wants && run.Steps - lastTap >= MinStepsBetweenTaps)
                 {
                     run.Tap();

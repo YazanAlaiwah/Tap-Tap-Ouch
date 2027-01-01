@@ -2,13 +2,26 @@ using System;
 
 namespace MyFault
 {
-    public enum StepResult { None, Dot, Gold, Shield, Won, Lost }
+    public enum StepResult
+    {
+        None, Dot, Gold, Shield,
+
+        /// <summary>The player took a bomb in time.</summary>
+        Bomb,
+
+        /// <summary>A bomb blew up and left its spikes.</summary>
+        Boom,
+        Won, Lost
+    }
 
     public struct Spike
     {
         public double angle;
         public int side;
         public bool own;
+
+        /// <summary>Left by a bomb that the player didn't take in time. It counts as an own spike too.</summary>
+        public bool bomb;
 
         /// <summary>A new spike is harmless until the player has moved away from it.</summary>
         public bool armed;
@@ -20,7 +33,7 @@ namespace MyFault
         public int tap;
     }
 
-    /// <summary>Where a blue, gold or shield dot is on the ring.</summary>
+    /// <summary>Where a blue, gold or shield dot or a bomb is on the ring.</summary>
     public struct Dot
     {
         public double angle;
@@ -90,6 +103,27 @@ namespace MyFault
         // After using a shield, spikes can't hurt for this long.
         public const double SafeTime = 0.7;
 
+        // After all spikes have changed sides, they can't hurt for this long.
+        public const double FlipSafe = 0.5;
+
+        // A bomb wants this much ring without spikes around it on both sides of the line, and shows up this far ahead of the player, in degrees.
+        const double BombRoom = 35 * Math.PI / 180;
+        // Blue dots on both sides are so far away that there is time to jump from one to the other.
+        const double BombDotRoom = 42 * Math.PI / 180;
+        const int NearestBomb = 90, FarthestBomb = 260;
+
+        // How much longer a bomb waits than the player needs to get there.
+        const double ExtraBombTime = 0.8;
+
+        // The spikes of a bomb land at least this far to its left and right, in degrees,
+        // never this close to the player, and never where a spike on the other side of the line makes it a wall.
+        const int NearestBombSpike = 15, FarthestBombSpike = 90;
+        const double BombSafeRoom = 60 * Math.PI / 180, WallRoom = 35 * Math.PI / 180;
+        public const int SpikesInABomb = 2;
+
+        // A shield brings back this much of the time when it was over.
+        public const double TimeFromShield = 0.4;
+
         // Jumping away from a spike this late, or landing this close behind one, is a close call.
         public const double CloseArc = 0.29;
 
@@ -101,8 +135,9 @@ namespace MyFault
         readonly Spike[] spikes = new Spike[MaxSpikes];
         readonly Dot[] dots;
         Level level;
-        double grace, safe, goldLife, shieldLife;
-        int dotsPlaced;
+        double grace, safe, flipped, goldLife, shieldLife, bombLife;
+        int dotsPlaced, timeFrom;
+        readonly int[] bombSpikes = new int[SpikesInABomb];
 
         /// <summary>The level as it is now. In endless mode it changes at every new stage.</summary>
         public Level Level => level;
@@ -154,6 +189,26 @@ namespace MyFault
 
         public int ShieldsTaken { get; private set; }
 
+        /// <summary>The bomb. Only there while BombLeft is more than 0.</summary>
+        public Dot Bomb { get; private set; }
+
+        /// <summary>How much of its time the bomb has left, from 1 to 0.</summary>
+        public double BombLeft { get; private set; }
+
+        public int BombsTaken { get; private set; }
+
+        /// <summary>How many spikes the last explosion left. Nearly always two, and fewer on a very full ring.</summary>
+        public int BombSpikeCount { get; private set; }
+
+        /// <summary>How much of the time for this level is left, from 1 to 0. Always 1 if there is no hurry.</summary>
+        public double TimeLeft => level.time > 0 ? Math.Max(0, 1 - (Steps - timeFrom) * StepTime / level.time) : 1;
+
+        /// <summary>The run ended because the time was over, and not because of a spike.</summary>
+        public bool TimeIsUp { get; private set; }
+
+        /// <summary>How long spikes still can't hurt after they changed sides, from 1 to 0.</summary>
+        public double FlipLeft => flipped / FlipSafe;
+
         /// <summary>How long spikes still can't hurt after using a shield, from 1 to 0.</summary>
         public double SafeLeft => safe / SafeTime;
 
@@ -166,7 +221,7 @@ namespace MyFault
         /// <summary>The spike that the last tap only just got away from, or -1. It changes nothing in the rules.</summary>
         public int CloseSpike { get; private set; }
 
-        /// <summary>The spike that ended the run, or -1.</summary>
+        /// <summary>The spike that ended the run, or -1. It stays -1 when the time was over.</summary>
         public int HitSpike { get; private set; }
 
         public double Time => Steps * StepTime;
@@ -209,6 +264,7 @@ namespace MyFault
             level = other.level;
             grace = other.grace;
             safe = other.safe;
+            flipped = other.flipped;
             Angle = other.Angle;
             Side = other.Side;
             Direction = other.Direction;
@@ -230,6 +286,14 @@ namespace MyFault
             ShieldLeft = other.ShieldLeft;
             ShieldsTaken = other.ShieldsTaken;
             shieldLife = other.shieldLife;
+            Bomb = other.Bomb;
+            BombLeft = other.BombLeft;
+            BombsTaken = other.BombsTaken;
+            BombSpikeCount = other.BombSpikeCount;
+            bombLife = other.bombLife;
+            timeFrom = other.timeFrom;
+            TimeIsUp = other.TimeIsUp;
+            Array.Copy(other.bombSpikes, bombSpikes, SpikesInABomb);
             NewSpike = other.NewSpike;
             DroppedSpike = other.DroppedSpike;
             Array.Copy(other.dots, dots, dots.Length);
@@ -239,7 +303,7 @@ namespace MyFault
         public void Reset()
         {
             level = start;
-            grace = safe = 0;
+            grace = safe = flipped = 0;
             Angle = 0;
             Side = 1;
             Direction = 1;
@@ -247,9 +311,10 @@ namespace MyFault
             Taps = 0;
             DotsCollected = 0;
             HitSpike = CloseSpike = GoldSpike = NewSpike = DroppedSpike = -1;
-            GoldTaken = ShieldsTaken = 0;
-            GoldLeft = goldLife = ShieldLeft = shieldLife = 0;
-            Gold = Shield = default;
+            GoldTaken = ShieldsTaken = BombsTaken = BombSpikeCount = timeFrom = 0;
+            GoldLeft = goldLife = ShieldLeft = shieldLife = BombLeft = bombLife = 0;
+            Gold = Shield = Bomb = default;
+            TimeIsUp = false;
             SpikeCount = 0;
             if (level.spikes != null)
             {
@@ -267,21 +332,28 @@ namespace MyFault
         public Spike GetSpike(int index) => spikes[index];
         public Dot GetDot(int slot) => dots[slot];
 
+        /// <summary>A spike that the last explosion left, counted from 0 to BombSpikeCount.</summary>
+        public int GetBombSpike(int index) => bombSpikes[index];
+
         /// <summary>Leave a spike here and jump to the other side of the line.</summary>
         public void Tap()
         {
             CloseSpike = NearSpike(Side, Direction);
             if (CloseSpike < 0) CloseSpike = NearSpike(-Side, -Direction);
             Taps++;
-            NewSpike = level.endless ? FreePlace() : SpikeCount;
-            if (NewSpike == MaxSpikes) NewSpike = -1;
-            else
-            {
-                spikes[NewSpike] = new Spike { angle = Angle, side = Side, own = true, tap = Taps };
-                SpikeCount = Math.Max(SpikeCount, NewSpike + 1);
-            }
+            NewSpike = AddSpike(new Spike { angle = Angle, side = Side, own = true, tap = Taps });
             Side = -Side;
             DroppedSpike = level.endless ? DropOldest() : -1;
+        }
+
+        // Tells which place the spike got, or -1 if there are already too many.
+        int AddSpike(Spike spike)
+        {
+            int place = level.endless ? FreePlace() : SpikeCount;
+            if (place == MaxSpikes) return -1;
+            spikes[place] = spike;
+            SpikeCount = Math.Max(SpikeCount, place + 1);
+            return place;
         }
 
         // Endless mode has no last tap, so a new spike takes the place of one that is gone.
@@ -316,6 +388,13 @@ namespace MyFault
         /// <summary>After a loss: the spike breaks, and the run goes on from here.</summary>
         public void UseShield()
         {
+            if (TimeIsUp)
+            {
+                TimeIsUp = false;
+                timeFrom = Steps - (int)((1 - TimeFromShield) * level.time * StepsPerSecond);
+                return;
+            }
+
             if (HitSpike < 0) return;
             Remove(HitSpike);
             HitSpike = -1;
@@ -337,6 +416,12 @@ namespace MyFault
         public StepResult Step()
         {
             Steps++;
+            if (level.time > 0 && TimeLeft <= 0)
+            {
+                TimeIsUp = true;
+                return StepResult.Lost;
+            }
+
             grace = Math.Max(0, grace - StepTime);
             Angle += Direction * Speed * StepTime;
 
@@ -353,14 +438,18 @@ namespace MyFault
                 else if (spikes[i].side == Side && grace <= 0 && distance < hit)
                 {
                     touching = true;
-                    if (safe > 0) continue;
+                    if (safe > 0 || flipped > 0) continue;
                     HitSpike = i;
                     return StepResult.Lost;
                 }
             }
 
             // Being safe never ends in the middle of a spike.
-            if (!touching) safe = Math.Max(0, safe - StepTime);
+            if (!touching)
+            {
+                safe = Math.Max(0, safe - StepTime);
+                flipped = Math.Max(0, flipped - StepTime);
+            }
 
             double collect = Math.Max(0.04, CollectArc - slack);
             int slot = -1;
@@ -373,7 +462,9 @@ namespace MyFault
             if (slot < 0)
             {
                 StepResult extra = GoldSpike < 0 ? StepResult.None : StepGold(collect);
-                return extra != StepResult.None || ShieldLeft <= 0 ? extra : StepShield(collect);
+                if (extra == StepResult.None && ShieldLeft > 0) extra = StepShield(collect);
+                if (extra == StepResult.None && BombLeft > 0) extra = StepBomb(collect);
+                return extra;
             }
 
             DotsCollected++;
@@ -386,11 +477,16 @@ namespace MyFault
                 Direction = -Direction;
                 grace = TurnGrace;
             }
+            if (level.flip) Flip();
             if (level.endless && DotsCollected % Endless.StageDots == 0)
+            {
                 level = Endless.Stage(DotsCollected / Endless.StageDots, level.seed, ToDegrees(Angle), Direction);
+                timeFrom = Steps;
+            }
             FillDots(slot);
             if (level.gold != null && Array.IndexOf(level.gold, DotsCollected) >= 0) PlaceGold();
             if (level.shield != null && Array.IndexOf(level.shield, DotsCollected) >= 0) PlaceShield();
+            if (level.bombs != null && Array.IndexOf(level.bombs, DotsCollected) >= 0) PlaceBomb();
             return StepResult.Dot;
         }
 
@@ -419,6 +515,59 @@ namespace MyFault
 
             ShieldLeft -= StepTime / shieldLife;
             return StepResult.None;
+        }
+
+        StepResult StepBomb(double collect)
+        {
+            if (Bomb.side == Side && Distance(Bomb.angle, Angle) < collect)
+            {
+                BombLeft = 0;
+                BombsTaken++;
+                return StepResult.Bomb;
+            }
+
+            BombLeft -= StepTime / bombLife;
+            if (BombLeft > 0) return StepResult.None;
+            Explode();
+            return StepResult.Boom;
+        }
+
+        // The spikes of the bomb fly to its left and right, to the nearest places where they are fair.
+        void Explode()
+        {
+            BombLeft = 0;
+            BombSpikeCount = 0;
+            DroppedSpike = -1;
+            for (int away = NearestBombSpike; away <= FarthestBombSpike; away += DotStepDegrees)
+            {
+                for (int way = -1; way <= 1 && BombSpikeCount < SpikesInABomb; way += 2)
+                {
+                    double angle = Bomb.angle + ToRadians(way * away);
+                    if (Distance(angle, Angle) < BombSafeRoom || !IsFree(angle, Bomb.side, GoldRoom, -1) || !HasNoSpike(angle, -Bomb.side, WallRoom) || IsNearAnExtra(angle)) continue;
+                    int place = AddSpike(new Spike { angle = angle, side = Bomb.side, own = true, bomb = true, armed = true, tap = Taps });
+                    if (place >= 0) bombSpikes[BombSpikeCount++] = place;
+                }
+            }
+
+            if (!level.endless) return;
+            while (DropOldest() >= 0) { }
+        }
+
+        // Everything on the ring changes sides, except the player. Blue dots that come later look for their place after this.
+        void Flip()
+        {
+            for (int i = 0; i < SpikeCount; i++) spikes[i].side = -spikes[i].side;
+            for (int i = 0; i < dots.Length; i++) dots[i].side = -dots[i].side;
+            Gold = OtherSide(Gold);
+            Shield = OtherSide(Shield);
+            Bomb = OtherSide(Bomb);
+            flipped = FlipSafe;
+        }
+
+        static Dot OtherSide(Dot dot)
+        {
+            dot.side = -dot.side;
+            return dot;
         }
 
         // The blue dot runs along the ring and turns back before a spike. Between two close spikes it has to wait.
@@ -467,7 +616,7 @@ namespace MyFault
                     double angle = spikes[i].angle - Direction * GoldGap;
                     double way = Ahead(Angle, angle, Direction);
                     if (way < PlayerRoom || way > Tau - PlayerRoom || !IsFree(angle, side, GoldRoom, i)) continue;
-                    if (ShieldLeft > 0 && Distance(Shield.angle, angle) < GoldRoom) continue;
+                    if (IsNearShield(angle) || IsNearBomb(angle)) continue;
                     Gold = new Dot { angle = angle, side = side };
                     GoldSpike = i;
                     GoldLeft = 1;
@@ -492,7 +641,7 @@ namespace MyFault
                     double way = ToRadians(away), angle = Angle + Direction * way;
                     double room = Math.Min(Room(angle, side), DotRoom);
                     if (room <= mostRoom || !IsFree(angle, side, ShieldRoom, -1)) continue;
-                    if (GoldSpike >= 0 && Distance(Gold.angle, angle) < GoldRoom) continue;
+                    if (IsNearGold(angle) || IsNearBomb(angle)) continue;
                     mostRoom = room;
                     Shield = new Dot { angle = angle, side = side };
                     ShieldLeft = 1;
@@ -502,8 +651,52 @@ namespace MyFault
             }
         }
 
+        /// <summary>
+        /// Puts a bomb ahead of the player, on the other side of the line if there is a free place.
+        /// Around it there is no spike on either side, so its own spikes find room. On a very full ring there is no bomb this time.
+        /// </summary>
+        void PlaceBomb()
+        {
+            BombLeft = 0;
+            for (int side = -Side, tries = 0; tries < 2; side = -side, tries++)
+            {
+                double mostRoom = BombRoom;
+                for (int away = NearestBomb; away <= FarthestBomb; away += DotStepDegrees)
+                {
+                    double way = ToRadians(away), angle = Angle + Direction * way;
+                    double room = Math.Min(Room(angle, side), DotRoom);
+                    if (room <= mostRoom || !IsFree(angle, side, BombRoom, -1) || !HasNoSpike(angle, -side, BombRoom) || IsNearABlueDot(angle, BombDotRoom) || IsNearGold(angle) || IsNearShield(angle)) continue;
+                    mostRoom = room;
+                    Bomb = new Dot { angle = angle, side = side };
+                    BombLeft = 1;
+                    bombLife = TimeFor(way) - ExtraTime + ExtraBombTime;
+                }
+                if (BombLeft > 0) return;
+            }
+        }
+
         // The slowest way to get this far, and a little longer.
         double TimeFor(double way) => way / (level.speed * (1 - level.pulse)) + ExtraTime;
+
+        bool HasNoSpike(double angle, int side, double room)
+        {
+            for (int i = 0; i < SpikeCount; i++)
+                if (!spikes[i].gone && spikes[i].side == side && Distance(spikes[i].angle, angle) < room) return false;
+            return true;
+        }
+
+        // Close to a gold dot, a shield dot or a bomb that waits now.
+        bool IsNearAnExtra(double angle) => IsNearGold(angle) || IsNearShield(angle) || IsNearBomb(angle);
+        bool IsNearGold(double angle) => GoldSpike >= 0 && Distance(Gold.angle, angle) < GoldRoom;
+        bool IsNearShield(double angle) => ShieldLeft > 0 && Distance(Shield.angle, angle) < GoldRoom;
+        bool IsNearBomb(double angle) => BombLeft > 0 && Distance(Bomb.angle, angle) < GoldRoom;
+
+        bool IsNearABlueDot(double angle, double room)
+        {
+            foreach (Dot dot in dots)
+                if (dot.there && Distance(dot.angle, angle) < room) return true;
+            return false;
+        }
 
         // No blue dot and no other spike on this side is closer than this.
         bool IsFree(double angle, int side, double room, int exceptSpike)
@@ -567,7 +760,7 @@ namespace MyFault
         {
             for (int i = 0; i < dots.Length; i++)
                 if (i != slot && dots[i].there && Distance(dots[i].angle, angle) < PairRoom) return true;
-            return GoldSpike >= 0 && Distance(Gold.angle, angle) < GoldRoom || ShieldLeft > 0 && Distance(Shield.angle, angle) < GoldRoom;
+            return IsNearAnExtra(angle);
         }
 
         /// <summary>How far the nearest spike is from this place. A spike on the other side of the line counts as twice as far.</summary>

@@ -24,9 +24,12 @@ namespace MyFault
 
         static int last = -1;
 
-        public static string Lost(Level level, bool ownSpike)
+        public static string Lost(Level level, Run run)
         {
-            if (!ownSpike) return Words.Get("Okay, that one was ours.");
+            if (run.TimeIsUp) return Words.Get("Boom! Too slow.");
+            Spike spike = run.GetSpike(run.HitSpike);
+            if (spike.bomb) return Words.Get("You didn't take that bomb.");
+            if (!spike.own) return Words.Get("Okay, that one was ours.");
             if (level.goal == 0 && !level.endless) return Words.Get("You had one job: nothing.");
             int pick = Random.Range(0, OwnSpike.Length - 1);
             if (pick >= last && last >= 0) pick++;
@@ -57,6 +60,9 @@ namespace MyFault
             if (level.turn) things.Add("turn around");
             if (level.spin != 0) things.Add("turning screen");
             if (level.fade) things.Add("fading spikes");
+            if (level.flip) things.Add("flipping spikes");
+            if (level.bombs != null) things.Add("bombs");
+            if (level.time > 0) things.Add("hurry");
             if (things.Count == 0) return "";
             string text = string.Join(" + ", things.ConvertAll(Words.Get));
             return Words.Get("{0}!", Words.Upper(text.Substring(0, 1)) + text.Substring(1));

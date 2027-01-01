@@ -59,6 +59,7 @@ namespace MyFault.Tests
             Assert.AreEqual(StepResult.Won, result, "with the fewest taps");
             Assert.AreEqual(level.goal, star.Taps);
             if (level.gold != null && level.gold.Length > 0) Assert.Greater(star.GoldTaken, 0, "the star needs the gold");
+            if (Has(level.bombs)) Assert.Greater(star.BombsTaken, 0, "the star needs the bomb");
             Assert.Less(star.Time, 20, "seconds");
 
             Play(level, Get(number).safe, out result);
@@ -127,8 +128,8 @@ namespace MyFault.Tests
         // Everything that can make a level special, and the first level where it may come.
         static readonly (string Name, int First, System.Func<Level, bool> In)[] Things =
         {
-            ("fast road", 11, l => Has(l.roads)), ("gold", 14, l => Has(l.gold)), ("shield", 16, l => Has(l.shield)), ("two dots", 17, l => l.pair), ("running dots", 20, l => l.move > 0),
-            ("clouds", 23, l => l.clouds), ("slow and fast", 26, l => l.pulse > 0), ("turn", 29, l => l.turn), ("turning screen", 32, l => l.spin != 0), ("fade", 35, l => l.fade)
+            ("fast road", 11, l => Has(l.roads)), ("gold", 13, l => Has(l.gold)), ("flip", 15, l => l.flip), ("shield", 16, l => Has(l.shield)), ("two dots", 17, l => l.pair), ("bomb", 19, l => Has(l.bombs)),
+            ("running dots", 21, l => l.move > 0), ("clouds", 23, l => l.clouds), ("slow and fast", 26, l => l.pulse > 0), ("hurry", 28, l => l.time > 0), ("turn", 30, l => l.turn), ("turning screen", 32, l => l.spin != 0), ("fade", 35, l => l.fade)
         };
 
         static string Extras(Level level) => string.Join(" ", System.Linq.Enumerable.Select(Things, thing => thing.In(level))) + (Has(level.roads) ? level.roads.Length + (level.roads[0].length > 150 ? 2 : 0) : 0);
@@ -166,7 +167,7 @@ namespace MyFault.Tests
             Level boss = Levels.Get(50);
             Assert.AreEqual(3, boss.spikes.Length);
             Assert.GreaterOrEqual(boss.dots.Length, 8);
-            Assert.IsTrue(boss.move > 0 && boss.pulse > 0 && boss.spin != 0 && Has(boss.gold) && Has(boss.shield));
+            Assert.IsTrue(boss.move > 0 && boss.pulse > 0 && boss.spin != 0 && Has(boss.gold) && Has(boss.shield) && boss.flip && Has(boss.bombs));
         }
 
         // With clouds the player needs time to see a spike, and spikes that fade or a fast road would be too much.
@@ -197,6 +198,34 @@ namespace MyFault.Tests
                     Assert.That(way, Is.InRange(60, 220), "a road starts well ahead of the player");
                 }
             }
+        }
+
+        // There is time to miss a dot, but not for a walk.
+        [Test]
+        public void HurryIsFair([NUnit.Framework.Range(1, 50)] int number)
+        {
+            Level level = Levels.Get(number);
+            if (level.time <= 0) return;
+            double slowest = System.Math.Max(Play(level, Get(number).goal, out _).Time, Play(level, Get(number).safe, out _).Time);
+            Assert.That(level.time / slowest, Is.InRange(1.28, 1.75));
+            Assert.IsFalse(level.clouds || level.fade, "enough to look at");
+        }
+
+        // Every new mod comes back later, so nobody forgets it.
+        [Test]
+        public void NewModsComeBack()
+        {
+            int flips = 0, bombs = 0, hurries = 0;
+            for (int number = 1; number <= Levels.Count; number++)
+            {
+                Level level = Levels.Get(number);
+                if (level.flip) flips++;
+                if (Has(level.bombs)) bombs++;
+                if (level.time > 0) hurries++;
+            }
+            Assert.GreaterOrEqual(flips, 5);
+            Assert.GreaterOrEqual(bombs, 5);
+            Assert.GreaterOrEqual(hurries, 5);
         }
 
         [Test]

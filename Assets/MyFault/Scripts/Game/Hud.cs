@@ -53,6 +53,8 @@ namespace MyFault
             game.GoldTaken += OnGoldTaken;
             game.CloseCall += OnCloseCall;
             game.ShieldTaken += OnShieldTaken;
+            game.BombTaken += OnBombTaken;
+            game.BombExploded += OnBombExploded;
             game.StageChanged += OnStageChanged;
         }
 
@@ -63,6 +65,8 @@ namespace MyFault
             game.GoldTaken -= OnGoldTaken;
             game.CloseCall -= OnCloseCall;
             game.ShieldTaken -= OnShieldTaken;
+            game.BombTaken -= OnBombTaken;
+            game.BombExploded -= OnBombExploded;
             game.StageChanged -= OnStageChanged;
         }
 
@@ -81,6 +85,8 @@ namespace MyFault
 
         void OnGoldTaken(int spike) => SayWord(Words.Get("One spike less!"));
         void OnCloseCall(int spike) => SayWord(Words.Get("Close!"));
+        void OnBombTaken() => SayWord(Words.Get("Phew!"));
+        void OnBombExploded() => SayWord(Words.Get("Boom! More spikes."));
 
         void OnShieldTaken(bool isNew)
         {
@@ -129,7 +135,7 @@ namespace MyFault
 
         void ShowLoss(Level level, Run run)
         {
-            string line = Lines.Lost(level, run.GetSpike(run.HitSpike).own), again = Words.Get("Tap to try again.");
+            string line = Lines.Lost(level, run), again = Words.Get("Tap to try again.");
             if (game.Endless)
             {
                 int missing = Progress.BestEndless - run.DotsCollected;

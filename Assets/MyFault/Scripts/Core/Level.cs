@@ -69,6 +69,15 @@ namespace MyFault
         /// <summary>A shield dot shows up after these blue dots. Null or empty for none.</summary>
         public int[] shield;
 
+        /// <summary>Each blue dot moves every spike to the other side of the line.</summary>
+        public bool flip;
+
+        /// <summary>A bomb shows up after these blue dots. If the player doesn't take it in time, it leaves two spikes. Null or empty for none.</summary>
+        public int[] bombs;
+
+        /// <summary>The player has to win in this many seconds. In endless mode the time is for one stage. 0 means as long as it takes.</summary>
+        public float time;
+
         /// <summary>A long and hard level that the game makes a bit of a show of.</summary>
         public bool boss;
 

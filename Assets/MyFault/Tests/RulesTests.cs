@@ -363,6 +363,177 @@ namespace MyFault.Tests
             Assert.AreEqual(0, run.ShieldsTaken);
         }
 
+        // The player starts outside. The spike at 200 is outside too, and the one at 250 inside.
+        static Level WithFlip()
+        {
+            Level level = Simple(new Spot(90, 1), new Spot(330, 1));
+            level.spikes = new[] { new Spot(200, 1), new Spot(250, -1) };
+            level.flip = true;
+            return level;
+        }
+
+        [Test]
+        public void EveryDotMovesAllSpikesToTheOtherSide()
+        {
+            var run = new Run(WithFlip());
+            RunFor(run, 0.2);
+            Assert.AreEqual(1, run.GetSpike(0).side);
+            Assert.AreEqual(0, run.FlipLeft);
+            Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
+            Assert.AreEqual(-1, run.GetSpike(0).side);
+            Assert.AreEqual(1, run.GetSpike(1).side);
+            Assert.AreEqual(1, run.Side, "the player stays");
+            Assert.AreEqual(1, run.FlipLeft);
+            Assert.AreEqual(StepResult.Lost, RunFor(run, 3));
+            Assert.AreEqual(1, run.HitSpike, "the one that came from the inside");
+        }
+
+        [Test]
+        public void SpikesCannotHurtRightAfterTheyChangedSides()
+        {
+            // This spike lands right in front of the player.
+            Level level = WithFlip();
+            level.spikes = new[] { new Spot(110, -1), new Spot(250, -1) };
+            var run = new Run(level);
+            Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
+            Assert.AreEqual(StepResult.Lost, RunFor(run, 3));
+            Assert.AreEqual(1, run.HitSpike, "not the near one");
+            Assert.AreEqual(0, run.FlipLeft);
+        }
+
+        [Test]
+        public void NewDotLooksForItsPlaceAfterTheFlip()
+        {
+            Level level = WithFlip();
+            level.dots[1] = new Spot(250, 1);
+            var run = new Run(level);
+            Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
+            Assert.GreaterOrEqual(run.Room(run.NextDot.angle, run.NextDot.side), Run.DotRoom);
+        }
+
+        static Level WithBomb()
+        {
+            Level level = Simple(new Spot(90, 1), new Spot(330, -1));
+            level.bombs = new[] { 1 };
+            return level;
+        }
+
+        [Test]
+        public void BombLeavesNothingIfItIsTakenInTime()
+        {
+            var run = new Run(WithBomb());
+            Assert.AreEqual(0, run.BombLeft);
+            Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
+            Assert.Greater(run.BombLeft, 0.99);
+            Assert.AreEqual(-run.Side, run.Bomb.side);
+            Assert.Greater(Run.Distance(run.Bomb.angle, run.NextDot.angle), 41 * System.Math.PI / 180, "there is time to jump from one to the other");
+            RunFor(run, 0.15);
+            run.Tap();
+            Assert.AreEqual(StepResult.Bomb, RunFor(run, 5));
+            Assert.AreEqual(1, run.BombsTaken);
+            Assert.AreEqual(0, run.BombLeft);
+            Assert.AreEqual(1, run.SpikeCount, "only the one from the tap");
+        }
+
+        [Test]
+        public void BombLeavesTwoSpikesIfItIsNotTaken()
+        {
+            var run = new Run(WithBomb());
+            Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
+            Dot bomb = run.Bomb;
+            Assert.AreEqual(StepResult.Boom, RunFor(run, 6));
+            Assert.AreEqual(0, run.BombsTaken);
+            Assert.AreEqual(Run.SpikesInABomb, run.BombSpikeCount);
+            for (int i = 0; i < run.BombSpikeCount; i++)
+            {
+                Spike spike = run.GetSpike(run.GetBombSpike(i));
+                Assert.IsTrue(spike.bomb && spike.own && spike.armed);
+                Assert.AreEqual(bomb.side, spike.side);
+                Assert.LessOrEqual(Run.Distance(bomb.angle, spike.angle), 91 * System.Math.PI / 180);
+                Assert.GreaterOrEqual(Run.Distance(run.Angle, spike.angle), 59 * System.Math.PI / 180, "never right in front of the player");
+            }
+        }
+
+        [Test]
+        public void ThereIsTimeToReachABomb([Values(0, 0.4f)] float pulse)
+        {
+            Level level = WithBomb();
+            level.pulse = pulse;
+            var run = new Run(level);
+            RunFor(run, 3);
+            double way = Run.Ahead(run.Angle, run.Bomb.angle, run.Direction), gone = 0, last = run.Angle;
+            while (run.Step() != StepResult.Boom)
+            {
+                gone += Run.Distance(last, run.Angle);
+                last = run.Angle;
+            }
+            Assert.Greater(gone, way + 0.5);
+        }
+
+        static Level WithHurry()
+        {
+            Level level = Simple(new Spot(90, -1), new Spot(330, -1));
+            level.time = 2;
+            return level;
+        }
+
+        [Test]
+        public void TheRunEndsWhenTheTimeIsOver()
+        {
+            var run = new Run(WithHurry());
+            Assert.AreEqual(1, run.TimeLeft);
+            Assert.AreEqual(StepResult.None, RunFor(run, 1));
+            Assert.AreEqual(0.5, run.TimeLeft, 0.01);
+            Assert.AreEqual(StepResult.Lost, RunFor(run, 2));
+            Assert.AreEqual(2, run.Time, 0.02);
+            Assert.IsTrue(run.TimeIsUp);
+            Assert.AreEqual(-1, run.HitSpike);
+        }
+
+        [Test]
+        public void ShieldBringsSomeTimeBack()
+        {
+            var run = new Run(WithHurry());
+            RunFor(run, 3);
+            run.UseShield();
+            Assert.IsFalse(run.TimeIsUp);
+            Assert.AreEqual(Run.TimeFromShield, run.TimeLeft, 0.01);
+            Assert.AreEqual(StepResult.None, RunFor(run, 0.7));
+            Assert.AreEqual(StepResult.Lost, RunFor(run, 0.3));
+        }
+
+        [Test]
+        public void ThereIsNoHurryWithoutATime()
+        {
+            var run = new Run(Simple(new Spot(90, -1)));
+            Assert.AreEqual(StepResult.None, RunFor(run, 50));
+            Assert.AreEqual(1, run.TimeLeft);
+        }
+
+        [Test]
+        public void CopyGoesOnLikeTheOriginal()
+        {
+            Level level = Simple(new Spot(90, 1), new Spot(330, 1), new Spot(200, -1), new Spot(60, 1));
+            level.spikes = new[] { new Spot(150, -1), new Spot(250, 1) };
+            level.flip = true;
+            level.bombs = new[] { 1, 2 };
+            level.time = 6;
+            var run = new Run(level);
+            RunFor(run, 3);
+            RunFor(run, 0.2);
+            Run copy = run.Clone();
+            for (int i = 0; i < 700; i++)
+            {
+                if (i % 90 == 50) { run.Tap(); copy.Tap(); }
+                Assert.AreEqual(run.Step(), copy.Step());
+                Assert.AreEqual(run.Angle, copy.Angle);
+                Assert.AreEqual(run.BombLeft, copy.BombLeft);
+                Assert.AreEqual(run.TimeLeft, copy.TimeLeft);
+                Assert.AreEqual(run.FlipLeft, copy.FlipLeft);
+                Assert.AreEqual(run.SpikeCount, copy.SpikeCount);
+            }
+        }
+
         // A careful player for endless mode: jumps for the next dot and away from spikes.
         static void PlayEndless(Run run, int seed, System.Action<Run, StepResult> look)
         {
@@ -408,7 +579,8 @@ namespace MyFault.Tests
                     oldest = System.Math.Min(oldest, r.GetSpike(i).tap);
                 }
                 Assert.LessOrEqual(own, r.Level.keep);
-                if (r.DroppedSpike >= 0) Assert.Greater(oldest, r.GetSpike(r.DroppedSpike).tap, "the oldest one went away");
+                // The two spikes of a bomb are equally old.
+                if (r.DroppedSpike >= 0) Assert.GreaterOrEqual(oldest, r.GetSpike(r.DroppedSpike).tap, "the oldest one went away");
                 if (result != StepResult.Dot) return;
                 Assert.AreEqual(++dots, r.DotsCollected);
                 Assert.AreEqual(Endless.Stage(dots / Endless.StageDots, seed).tip, r.Level.tip);
@@ -445,10 +617,21 @@ namespace MyFault.Tests
         {
             Level level = Simple(new Spot(90, 1), new Spot(200, 1));
             level.spikes = new[] { new Spot(120, -1) };
+            level.flip = true;
+            level.bombs = new[] { 1 };
+            level.time = 1.2f;
             var run = new Run(level);
             RunFor(run, 5);
+            Assert.Greater(run.BombLeft, 0);
+            Assert.Greater(run.FlipLeft, 0);
             run.Tap();
+            RunFor(run, 5);
             run.Reset();
+            Assert.AreEqual(0, run.BombLeft);
+            Assert.AreEqual(0, run.FlipLeft);
+            Assert.AreEqual(1, run.TimeLeft);
+            Assert.IsFalse(run.TimeIsUp);
+            Assert.AreEqual(-1, run.GetSpike(0).side);
             Assert.AreEqual(0, run.Angle);
             Assert.AreEqual(1, run.Side);
             Assert.AreEqual(0, run.Taps);

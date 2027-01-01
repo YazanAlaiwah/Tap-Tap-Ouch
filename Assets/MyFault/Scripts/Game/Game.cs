@@ -64,7 +64,13 @@ namespace MyFault
         /// <summary>The player took a shield dot. False if they already had all shields.</summary>
         public event Action<bool> ShieldTaken;
 
-        /// <summary>The number of the spike that broke on the shield.</summary>
+        /// <summary>The player took the bomb in time.</summary>
+        public event Action BombTaken;
+
+        /// <summary>The bomb blew up and left its spikes.</summary>
+        public event Action BombExploded;
+
+        /// <summary>The number of the spike that broke on the shield, or -1 if the shield brought back some time.</summary>
         public event Action<int> ShieldUsed;
 
         /// <summary>Endless mode goes on with something new.</summary>
@@ -152,7 +158,7 @@ namespace MyFault
             Load(Level.number + 1);
         }
 
-        /// <summary>The spike that ended the run breaks, and the run goes on from there after a tap.</summary>
+        /// <summary>The spike that ended the run breaks, or there is some time again. The run goes on from there after a tap.</summary>
         public void UseShield()
         {
             if (!CanUseShield || !Progress.TakeShield()) return;
@@ -186,6 +192,18 @@ namespace MyFault
                 if (result == StepResult.Shield)
                 {
                     ShieldTaken?.Invoke(Progress.AddShield());
+                    continue;
+                }
+
+                if (result == StepResult.Bomb)
+                {
+                    BombTaken?.Invoke();
+                    continue;
+                }
+
+                if (result == StepResult.Boom)
+                {
+                    BombExploded?.Invoke();
                     continue;
                 }
 

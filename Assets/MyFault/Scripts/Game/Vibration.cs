@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace MyFault
 {
-    /// <summary>A small click in the hand on every tap, a stronger buzz on a spike and a little drum roll after winning. Only Android phones do this.</summary>
+    /// <summary>A small click in the hand on every tap, a stronger buzz on a spike or an explosion and a little drum roll after winning. Only Android phones do this.</summary>
     public sealed class Vibration : MonoBehaviour
     {
         [SerializeField] Game game;
@@ -15,12 +15,14 @@ namespace MyFault
         {
             game.StateChanged += OnStateChanged;
             game.Tapped += Tap;
+            game.BombExploded += Hit;
         }
 
         void OnDisable()
         {
             game.StateChanged -= OnStateChanged;
             game.Tapped -= Tap;
+            game.BombExploded -= Hit;
         }
 
         void OnStateChanged(GameState state)

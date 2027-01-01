@@ -337,6 +337,30 @@
       "de": "Alle Schilde voll!"
     },
     {
+      "en": "Phew!",
+      "es": "¡Uf!",
+      "pt": "Ufa!",
+      "hi": "बच गए!",
+      "id": "Fiuh!",
+      "ru": "Фух!",
+      "ar": "نجوت!",
+      "tr": "Oh be!",
+      "fr": "Ouf !",
+      "de": "Puh!"
+    },
+    {
+      "en": "Boom! More spikes.",
+      "es": "¡Bum! Más pinchos.",
+      "pt": "Bum! Mais espinhos.",
+      "hi": "धमाका! और काँटे।",
+      "id": "Duar! Duri bertambah.",
+      "ru": "Бум! Ещё шипы.",
+      "ar": "انفجار! أشواك أكثر.",
+      "tr": "Bum! Daha çok diken.",
+      "fr": "Boum ! Encore des pics.",
+      "de": "Bumm! Mehr Stacheln."
+    },
+    {
       "en": "1 shield left.",
       "es": "Queda 1 escudo.",
       "pt": "Resta 1 escudo.",
@@ -481,6 +505,42 @@
       "de": "verblassende Stacheln"
     },
     {
+      "en": "flipping spikes",
+      "es": "pinchos que saltan",
+      "pt": "espinhos que viram",
+      "hi": "पलटते काँटे",
+      "id": "duri berbalik",
+      "ru": "шипы-перевёртыши",
+      "ar": "أشواك تنقلب",
+      "tr": "yer değiştiren dikenler",
+      "fr": "pics qui basculent",
+      "de": "springende Stacheln"
+    },
+    {
+      "en": "bombs",
+      "es": "bombas",
+      "pt": "bombas",
+      "hi": "बम",
+      "id": "bom",
+      "ru": "бомбы",
+      "ar": "قنابل",
+      "tr": "bombalar",
+      "fr": "bombes",
+      "de": "Bomben"
+    },
+    {
+      "en": "hurry",
+      "es": "date prisa",
+      "pt": "corre",
+      "hi": "जल्दी करो",
+      "id": "buruan",
+      "ru": "спеши",
+      "ar": "أسرع",
+      "tr": "acele et",
+      "fr": "vite",
+      "de": "Beeil dich"
+    },
+    {
       "en": "You put that there.",
       "es": "Eso lo pusiste tú.",
       "pt": "Foi você que pôs isso aí.",
@@ -587,6 +647,30 @@
       "tr": "Tamam, o bizimkiydi.",
       "fr": "Bon, celui-là était à nous.",
       "de": "Okay, der war von uns."
+    },
+    {
+      "en": "You didn't take that bomb.",
+      "es": "No tomaste esa bomba.",
+      "pt": "Você não pegou aquela bomba.",
+      "hi": "तुमने वो बम नहीं लिया।",
+      "id": "Bom itu tidak kamu ambil.",
+      "ru": "Надо было взять ту бомбу.",
+      "ar": "لم تأخذ تلك القنبلة.",
+      "tr": "O bombayı almadın.",
+      "fr": "Tu n'as pas pris cette bombe.",
+      "de": "Du hast die Bombe nicht genommen."
+    },
+    {
+      "en": "Boom! Too slow.",
+      "es": "¡Bum! Muy lento.",
+      "pt": "Bum! Devagar demais.",
+      "hi": "धमाका! बहुत धीमे।",
+      "id": "Duar! Kelamaan.",
+      "ru": "Бум! Слишком медленно.",
+      "ar": "انفجار! بطيء جدا.",
+      "tr": "Bum! Çok yavaş.",
+      "fr": "Boum ! Trop lent.",
+      "de": "Bumm! Zu langsam."
     },
     {
       "en": "You had one job: nothing.",
@@ -1141,6 +1225,18 @@
       "de": "Gold entfernt einen Stachel. Beeil dich."
     },
     {
+      "en": "Every dot flips all spikes.",
+      "es": "Cada punto cambia los pinchos de lado.",
+      "pt": "Cada ponto muda os espinhos de lado.",
+      "hi": "हर बिंदु सारे काँटों की साइड बदल देता है।",
+      "id": "Tiap titik memindahkan semua duri ke sisi lain.",
+      "ru": "Каждая точка меняет сторону всех шипов.",
+      "ar": "كل نقطة تقلب كل الأشواك.",
+      "tr": "Her nokta dikenleri öbür tarafa atar.",
+      "fr": "Chaque point change les pics de côté.",
+      "de": "Jeder Punkt klappt alle Stacheln um."
+    },
+    {
       "en": "Green gives you a shield.",
       "es": "El verde te da un escudo.",
       "pt": "O verde te dá um escudo.",
@@ -1163,6 +1259,18 @@
       "tr": "İki nokta. Önce hangisi?",
       "fr": "Deux points. Lequel d'abord ?",
       "de": "Zwei Punkte. Welcher zuerst?"
+    },
+    {
+      "en": "Bomb! Take it before it blows up.",
+      "es": "¡Bomba! Tómala antes de que explote.",
+      "pt": "Bomba! Pegue antes que exploda.",
+      "hi": "बम! फटने से पहले ले लो।",
+      "id": "Bom! Ambil sebelum meledak.",
+      "ru": "Бомба! Возьми, пока не взорвалась.",
+      "ar": "قنبلة! خذها قبل أن تنفجر.",
+      "tr": "Bomba! Patlamadan al.",
+      "fr": "Bombe ! Prends-la avant qu'elle explose.",
+      "de": "Bombe! Nimm sie, bevor sie hochgeht."
     },
     {
       "en": "This dot runs away.",
@@ -1211,6 +1319,18 @@
       "tr": "Bir dokunuş. Sadece bir.",
       "fr": "Un appui. Un seul.",
       "de": "Einmal tippen. Nur einmal."
+    },
+    {
+      "en": "Hurry! The fuse is burning.",
+      "es": "¡Date prisa! La mecha arde.",
+      "pt": "Corre! O pavio está queimando.",
+      "hi": "जल्दी! बत्ती जल रही है।",
+      "id": "Buruan! Sumbunya terbakar.",
+      "ru": "Быстрее! Фитиль горит.",
+      "ar": "أسرع! الفتيل يحترق.",
+      "tr": "Acele et! Fitil yanıyor.",
+      "fr": "Vite ! La mèche brûle.",
+      "de": "Beeil dich! Die Lunte brennt."
     },
     {
       "en": "Every dot turns you around.",
