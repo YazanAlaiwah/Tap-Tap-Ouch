@@ -279,90 +279,6 @@ namespace MyFault.Tests
             }
         }
 
-        // The player runs into the spike at 90 degrees.
-        static Run RunIntoASpike(params Spot[] moreSpikes)
-        {
-            Level level = Simple(new Spot(300, 1));
-            level.spikes = new Spot[moreSpikes.Length + 1];
-            level.spikes[0] = new Spot(90, 1);
-            moreSpikes.CopyTo(level.spikes, 1);
-            var run = new Run(level);
-            Assert.AreEqual(StepResult.Lost, RunFor(run, 3));
-            Assert.AreEqual(0, run.HitSpike);
-            return run;
-        }
-
-        [Test]
-        public void ShieldBreaksTheSpikeAndTheRunGoesOn()
-        {
-            Run run = RunIntoASpike();
-            double angle = run.Angle;
-            run.UseShield();
-            Assert.AreEqual(-1, run.HitSpike);
-            Assert.IsTrue(run.GetSpike(0).gone);
-            Assert.AreEqual(angle, run.Angle, "from the same place");
-            Assert.AreEqual(1, run.SafeLeft);
-            Assert.AreEqual(StepResult.Won, RunFor(run, 5));
-        }
-
-        [Test]
-        public void ShieldKeepsThePlayerSafeOnlyForAMoment()
-        {
-            // The next spike comes right after the first one, the third one is far away.
-            Run run = RunIntoASpike(new Spot(110, 1), new Spot(220, 1));
-            run.UseShield();
-            Assert.AreEqual(StepResult.Lost, RunFor(run, 5));
-            Assert.AreEqual(2, run.HitSpike);
-            Assert.AreEqual(0, run.SafeLeft);
-        }
-
-        [Test]
-        public void BeingSafeNeverEndsInsideASpike()
-        {
-            // 0.7 seconds at this speed end right in the middle of the second spike.
-            Run run = RunIntoASpike(new Spot(163, 1), new Spot(250, 1));
-            run.UseShield();
-            Assert.AreEqual(StepResult.Lost, RunFor(run, 5));
-            Assert.AreEqual(2, run.HitSpike);
-        }
-
-        static Level WithShield()
-        {
-            Level level = Simple(new Spot(90, 1), new Spot(330, 1));
-            level.shield = new[] { 1 };
-            return level;
-        }
-
-        [Test]
-        public void ShieldDotShowsUpOnTheOtherSideAndCanBeTaken()
-        {
-            var run = new Run(WithShield());
-            Assert.AreEqual(0, run.ShieldLeft);
-            Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
-            Assert.Greater(run.ShieldLeft, 0.99);
-            Assert.AreEqual(-run.Side, run.Shield.side);
-            Assert.GreaterOrEqual(run.Room(run.Shield.angle, run.Shield.side), 35 * System.Math.PI / 180);
-            RunFor(run, 0.15);
-            run.Tap();
-            Assert.AreEqual(StepResult.Shield, RunFor(run, 5));
-            Assert.AreEqual(1, run.ShieldsTaken);
-            Assert.AreEqual(0, run.ShieldLeft);
-        }
-
-        [Test]
-        public void ShieldDotDoesNotWaitForever()
-        {
-            Level level = WithShield();
-            level.dots[1] = new Spot(330, -1);
-            var run = new Run(level);
-            Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
-            // Stay on the other side than the shield dot.
-            if (run.Shield.side == run.Side) run.Tap();
-            Assert.AreEqual(StepResult.None, RunFor(run, 2.9));
-            Assert.LessOrEqual(run.ShieldLeft, 0);
-            Assert.AreEqual(0, run.ShieldsTaken);
-        }
-
         // The player starts outside. The spike at 200 is outside too, and the one at 250 inside.
         static Level WithFlip()
         {
@@ -399,6 +315,18 @@ namespace MyFault.Tests
             Assert.AreEqual(StepResult.Lost, RunFor(run, 3));
             Assert.AreEqual(1, run.HitSpike, "not the near one");
             Assert.AreEqual(0, run.FlipLeft);
+        }
+
+        // Somewhere in here the safe time is over. A spike right there has to wait until the player has passed it.
+        [Test]
+        public void BeingSafeNeverEndsInsideASpike([NUnit.Framework.Range(110, 160, 2)] int degrees)
+        {
+            Level level = WithFlip();
+            level.spikes = new[] { new Spot(degrees, -1), new Spot(250, -1) };
+            var run = new Run(level);
+            Assert.AreEqual(StepResult.Dot, RunFor(run, 3));
+            Assert.AreEqual(StepResult.Lost, RunFor(run, 3));
+            Assert.Greater(Run.Distance(run.GetSpike(run.HitSpike).angle, run.Angle), Run.HitArc - 0.03, "hit from the front");
         }
 
         [Test]
@@ -491,18 +419,6 @@ namespace MyFault.Tests
         }
 
         [Test]
-        public void ShieldBringsSomeTimeBack()
-        {
-            var run = new Run(WithHurry());
-            RunFor(run, 3);
-            run.UseShield();
-            Assert.IsFalse(run.TimeIsUp);
-            Assert.AreEqual(Run.TimeFromShield, run.TimeLeft, 0.01);
-            Assert.AreEqual(StepResult.None, RunFor(run, 0.7));
-            Assert.AreEqual(StepResult.Lost, RunFor(run, 0.3));
-        }
-
-        [Test]
         public void ThereIsNoHurryWithoutATime()
         {
             var run = new Run(Simple(new Spot(90, -1)));
@@ -556,8 +472,8 @@ namespace MyFault.Tests
                 }
                 StepResult result = run.Step();
                 look(run, result);
-                // Break every spike that is in the way, like a player with endless shields.
-                if (result == StepResult.Lost) run.UseShield();
+                // Nothing stops this player: they go on through a spike, and a hurry has no end.
+                if (run.TimeIsUp) run.Level.time = 0;
                 if (run.DotsCollected >= 200) return;
             }
             Assert.Fail("endless mode got stuck after " + run.DotsCollected + " dots");

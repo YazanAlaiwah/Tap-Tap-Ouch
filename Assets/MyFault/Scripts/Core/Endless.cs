@@ -57,7 +57,6 @@ namespace MyFault
 
             int first = stage * StageDots;
             level.gold = stage == 0 ? new[] { 6 } : new[] { first + 3, first + 7 };
-            if (stage % 2 == 1) level.shield = new[] { first + 5 };
             return level;
 
             void Limit(double top) => speed = Math.Min(speed, top);

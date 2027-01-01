@@ -50,8 +50,6 @@ namespace MyFault
             game.DotCollected += OnDotCollected;
             game.GoldTaken += OnGoldTaken;
             game.CloseCall += OnCloseCall;
-            game.ShieldTaken += OnShieldTaken;
-            game.ShieldUsed += OnShieldUsed;
             game.StageChanged += OnStageChanged;
             game.BombTaken += OnBombTaken;
             game.BombExploded += OnBombExploded;
@@ -64,8 +62,6 @@ namespace MyFault
             game.DotCollected -= OnDotCollected;
             game.GoldTaken -= OnGoldTaken;
             game.CloseCall -= OnCloseCall;
-            game.ShieldTaken -= OnShieldTaken;
-            game.ShieldUsed -= OnShieldUsed;
             game.StageChanged -= OnStageChanged;
             game.BombTaken -= OnBombTaken;
             game.BombExploded -= OnBombExploded;
@@ -89,15 +85,6 @@ namespace MyFault
 
         void OnGoldTaken(int spike) => Play(gold, goldVolume, 1);
         void OnCloseCall(int spike) => Play(close, closeVolume, 1);
-        void OnShieldTaken(bool isNew) => Play(gold, goldVolume, 1.26f);
-
-        // The spike breaks: a low knock, and the gold sound an octave lower.
-        void OnShieldUsed(int spike)
-        {
-            Play(hit, hitVolume, 1.3f);
-            Play(gold, goldVolume, 0.5f);
-        }
-
         void OnBombTaken() => Play(gold, goldVolume, 0.84f);
         void OnBombExploded() => Play(hit, boomVolume, 0.5f);
 

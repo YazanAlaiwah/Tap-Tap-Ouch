@@ -10,7 +10,6 @@ namespace MyFault
         public static readonly Color Dot = Hex(0x2B4BFF);
         public static readonly Color Cloud = Hex(0xFFFFFF);
         public static readonly Color CloudShade = Hex(0xC3CFDB);
-        public static readonly Color Shield = Hex(0x12A35A);
         public static readonly Color Road = Hex(0xE0006C);
         public static readonly Color Lost = Hex(0xF4553A);
         public static readonly Color Won = Hex(0x2B4BFF);

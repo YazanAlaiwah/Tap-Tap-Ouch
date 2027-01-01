@@ -16,20 +16,12 @@ namespace MyFault
         [SerializeField] TMP_Text levelName;
         [SerializeField] TMP_Text taps;
         [SerializeField] Image star;
-
-        [Tooltip("The shields the player has, from left to right.")]
-        [SerializeField] Image[] shields;
         [SerializeField] TMP_Text big;
         [SerializeField] TMP_Text small;
         [SerializeField] Button homeButton;
         [SerializeField] TMP_Text homeLabel;
         [SerializeField] Button skipButton;
         [SerializeField] TMP_Text skipLabel;
-
-        [Tooltip("Far away from the place where the thumb taps to try again.")]
-        [SerializeField] Button shieldButton;
-        [SerializeField] TMP_Text shieldLabel;
-        [SerializeField] Image shieldIcon;
 
         // How long a short word like "Close!" stays while the player goes on.
         const float WordTime = 0.7f, StageWordTime = 1.3f;
@@ -44,7 +36,6 @@ namespace MyFault
         {
             homeButton.onClick.AddListener(home.Open);
             skipButton.onClick.AddListener(Skip);
-            shieldButton.onClick.AddListener(game.UseShield);
             tapsLeft = taps.rectTransform.anchoredPosition.x;
         }
 
@@ -54,7 +45,6 @@ namespace MyFault
             game.Tapped += ShowTaps;
             game.GoldTaken += OnGoldTaken;
             game.CloseCall += OnCloseCall;
-            game.ShieldTaken += OnShieldTaken;
             game.BombTaken += OnBombTaken;
             game.BombExploded += OnBombExploded;
             game.StageChanged += OnStageChanged;
@@ -66,7 +56,6 @@ namespace MyFault
             game.Tapped -= ShowTaps;
             game.GoldTaken -= OnGoldTaken;
             game.CloseCall -= OnCloseCall;
-            game.ShieldTaken -= OnShieldTaken;
             game.BombTaken -= OnBombTaken;
             game.BombExploded -= OnBombExploded;
             game.StageChanged -= OnStageChanged;
@@ -92,12 +81,6 @@ namespace MyFault
         void OnBombTaken() => SayWord(Words.Get("Phew!"));
         void OnBombExploded() => SayWord(Words.Get("Boom! More spikes."));
 
-        void OnShieldTaken(bool isNew)
-        {
-            SayWord(Words.Get(isNew ? "One more shield!" : "Shields are full!"));
-            Paint();
-        }
-
         void OnStageChanged()
         {
             SayWord(Lines.Stage(game.Level), StageWordTime);
@@ -118,7 +101,7 @@ namespace MyFault
             {
                 case GameState.Ready:
                     if (run.Steps == 0) Say(Words.Get(level.boss ? "BOSS! Tap to start" : "Tap to start"), game.Endless ? Words.Get("How far can you go?") : LevelTip);
-                    else Say(Words.Get("Tap to go on"), game.ShieldsUsed > 0 ? ShieldsLeft : "");
+                    else Say(Words.Get("Tap to go on"), "");
                     starsBefore = Progress.Stars;
                     break;
                 case GameState.Playing:
@@ -129,13 +112,11 @@ namespace MyFault
                     break;
                 case GameState.Won:
                     string cheer = level.boss ? Words.Get("BOSS DOWN!") : Words.Get("Level {0} clear!", level.number);
-                    Say(cheer, Lines.Won(level, run.Taps, game.ShieldsUsed > 0, NewBall(), level.number == Levels.Count));
+                    Say(cheer, Lines.Won(level, run.Taps, NewBall(), level.number == Levels.Count));
                     break;
             }
             Paint();
         }
-
-        static string ShieldsLeft => Progress.Shields == 1 ? Words.Get("1 shield left.") : Words.Get("{0} shields left.", Progress.Shields);
 
         void ShowLoss(Level level, Run run)
         {
@@ -167,12 +148,9 @@ namespace MyFault
             Color onInk = won ? Palette.Won : state == GameState.Lost ? Palette.Lost : looks.Of(game.World).back;
             levelName.text = game.Endless ? Words.Get("ENDLESS") : game.Level.boss ? Words.Get("BOSS") : Words.Get("LEVEL {0}", game.Level.number);
             levelName.color = big.color = small.color = taps.color = ink;
-            homeButton.image.color = skipButton.image.color = shieldButton.image.color = ink;
-            homeLabel.color = skipLabel.color = shieldLabel.color = shieldIcon.color = onInk;
+            homeButton.image.color = skipButton.image.color = ink;
+            homeLabel.color = skipLabel.color = onInk;
             skipButton.gameObject.SetActive(game.CanSkip);
-            shieldButton.gameObject.SetActive(game.CanUseShield);
-            for (int i = 0; i < shields.Length; i++) shields[i].color = Palette.Fade(ink, i < Progress.Shields ? 1 : 0.2f);
-
             star.enabled = !game.Endless;
             taps.rectTransform.anchoredPosition = new Vector2(game.Endless ? levelName.rectTransform.anchoredPosition.x : tapsLeft, taps.rectTransform.anchoredPosition.y);
             ShowTaps();

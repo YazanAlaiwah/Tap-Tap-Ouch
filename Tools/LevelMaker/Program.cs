@@ -22,7 +22,7 @@ namespace MyFault.Tools
         const int Ideas = 60;
 
         // Goes up when the levels change so much that old stars mean nothing any more. The game then starts again at level 1.
-        const int Version = 3;
+        const int Version = 4;
         const int MaxPush = 4;
         const double MaxSpeed = 2.5;
 
@@ -46,14 +46,14 @@ namespace MyFault.Tools
         const int GentleTaps = 2;
 
         // Chance of winning wanted at each level. 1 to 5 are easy, 6 to 10 are medium.
-        // From 11 on something new comes every two or three levels, and the first level that shows it is gentler.
+        // From 5 on something new comes every two or three levels, and the first level that shows it is gentler.
         static readonly double[] Wanted =
         {
-            1.0, 1.0, 1.0, .95, .91, .87, .83, 1.0, .78, .72,
-            .88, .80, .86, .74, .88, .76, .86, .72, .86, .72,
-            .84, .66, .88, .74, .68, .80, 1.0, .86, .70, .80,
+            1.0, 1.0, 1.0, .95, .91, .87, .86, 1.0, .80, .72,
+            .88, .80, .86, .74, .80, .86, .76, .72, .76, .72,
+            .84, .66, .88, .74, .68, .80, 1.0, .86, .76, .80,
             .62, .84, .72, .62, .78, .66, .60, .70, .64, .60,
-            .64, .62, .60, .58, .56, .56, .54, .52, .46, .32
+            .64, .62, .60, .58, .56, .56, .54, .52, .50, .40
         };
 
         // The robot sees through clouds and never gets dizzy. People do, so those levels are made a little easier than that.
@@ -61,17 +61,17 @@ namespace MyFault.Tools
 
         // What comes together in each level, so that no stretch of the game feels the same for long.
         // R fast road, W two fast roads, L one very long fast road, P two blue dots at once, C clouds,
-        // M running dots, G gold, D shield dot, T every dot turns the player around, O the ring turns on the screen,
+        // M running dots, G gold, T every dot turns the player around, O the ring turns on the screen,
         // S slow and fast, F fading spikes, V every dot moves the spikes to the other side, X bomb, H hurry, 3 three spikes at the start, B boss. A dot is a plain level, a dash is made by hand.
         static readonly string[] Plan = (
-            "- - - . . . 3 - . 3 " +
-            "R W G RG V VD P PR X RX " +
-            "M PMD C CG MV S - H HD T " +
-            "TG O OV OP F FX HM LD OR CM " +
-            "RMX CPD VSG TP HWP COX OTD VMH WPGD 3MGSODVXB").Split(' ');
+            "- - - . R . G - W 3 " +
+            "V RV P RG VG X PV PR VX RX " +
+            "M PM C CG MV S - H H T " +
+            "TG O OV OP F FX HM L OR CM " +
+            "RMX CP VSG TP HWP COX OT VMH WPG 3MGSOVXB").Split(' ');
 
-        // The levels that show something for the first time. Someone who doesn't know the level yet has a real chance there.
-        static readonly int[] Intros = { 6, 11, 13, 15, 17, 19, 21, 23, 26, 28, 30, 32, 35 };
+        // The levels that show something for the first time. Flip and hurry get a second one. Someone who doesn't know the level yet has a real chance there.
+        static readonly int[] Intros = { 5, 7, 9, 11, 12, 13, 16, 21, 23, 26, 28, 29, 30, 32, 35 };
 
         sealed class Made
         {
@@ -189,7 +189,6 @@ namespace MyFault.Tools
             level.speed = Round(Math.Clamp(speed + (random.NextDouble() - 0.5) * 0.12, number > MediumLevels ? MinSpeed : 0, top));
             level.dots = Dots(random.Next(fewest, most + 1), level, random);
             if (level.gold != null) level.gold = GoldTimes(level.dots.Length, random);
-            if (level.shield != null) level.shield = new[] { random.Next(2, level.dots.Length - 1) };
             if (level.bombs != null) level.bombs = BombTimes(level, random);
             return level;
         }
@@ -210,7 +209,6 @@ namespace MyFault.Tools
                     case 'T': level.turn = true; break;
                     case 'S': level.pulse = Round((level.clouds ? 0.20 : 0.30) + random.NextDouble() * 0.12); break;
                     case 'F': level.fade = true; break;
-                    case 'D': level.shield = Array.Empty<int>(); break;
                     case 'O': level.spin = Round((random.Next(2) == 0 ? 1 : -1) * (0.45 + random.NextDouble() * 0.2)); break;
                     case 'B': level.boss = true; break;
                     case 'V': level.flip = true; break;
@@ -245,10 +243,10 @@ namespace MyFault.Tools
             return dots >= 6 && first + 2 < dots ? new[] { first, random.Next(first + 2, dots) } : new[] { first };
         }
 
-        // A bomb comes once in a short level and twice in a longer one, and not together with the gold or the shield.
+        // A bomb comes once in a short level and twice in a longer one, and not together with the gold.
         static int[] BombTimes(Level level, Random random)
         {
-            var free = Enumerable.Range(1, level.dots.Length - 2).Where(n => !(level.gold ?? Array.Empty<int>()).Contains(n) && !(level.shield ?? Array.Empty<int>()).Contains(n)).OrderBy(_ => random.Next()).ToArray();
+            var free = Enumerable.Range(1, level.dots.Length - 2).Where(n => !(level.gold ?? Array.Empty<int>()).Contains(n)).OrderBy(_ => random.Next()).ToArray();
             return free.Take(level.dots.Length >= 6 ? 2 : 1).OrderBy(n => n).ToArray();
         }
 
@@ -296,8 +294,8 @@ namespace MyFault.Tools
         /// <summary>Let the robot play the level. Null if it finds no comfortable way to win.</summary>
         static Made Check(Level level, int seed, double leastWithoutPlan = 0, double mostWithoutPlan = 1, bool gentle = false)
         {
-            (double wins, double gold, double shield, double bomb) = Solver.PlayWithoutPlan(level, 80, seed);
-            if (wins < leastWithoutPlan || wins > mostWithoutPlan || level.gold != null && gold < 0.8 || level.shield != null && shield < 0.9 || level.bombs != null && bomb < 0.8) return null;
+            (double wins, double gold, double bomb) = Solver.PlayWithoutPlan(level, 80, seed);
+            if (wins < leastWithoutPlan || wins > mostWithoutPlan || level.gold != null && gold < 0.8 || level.bombs != null && bomb < 0.8) return null;
             int[] goal = Solver.Solve(level, 35, 30, 14, seed);
             if (goal == null) return null;
             Made made = null;
@@ -355,7 +353,7 @@ namespace MyFault.Tools
             for (int i = 0; i < made.Length; i++)
             {
                 Level l = made[i].Level;
-                text.Append($"{{\"number\":{l.number},\"speed\":{l.speed:0.##},\"turn\":{(l.turn ? "true" : "false")},\"pulse\":{l.pulse:0.##},\"fade\":{(l.fade ? "true" : "false")},{(l.move > 0 ? $"\"move\":{l.move:0.##}," : "")}{(l.gold != null ? $"\"gold\":[{string.Join(",", l.gold)}]," : "")}{(l.roads != null ? $"\"roads\":[{string.Join(",", l.roads.Select(r => $"{{\"from\":{r.from},\"length\":{r.length}}}"))}]," : "")}{(l.pair ? "\"pair\":true," : "")}{(l.clouds ? "\"clouds\":true," : "")}{(l.spin != 0 ? $"\"spin\":{l.spin:0.##}," : "")}{(l.shield != null ? $"\"shield\":[{string.Join(",", l.shield)}]," : "")}{(l.flip ? "\"flip\":true," : "")}{(l.bombs != null ? $"\"bombs\":[{string.Join(",", l.bombs)}]," : "")}{(l.time > 0 ? $"\"time\":{l.time:0.#}," : "")}{(l.boss ? "\"boss\":true," : "")}\"goal\":{l.goal},\"tip\":\"{l.tip}\",\"spikes\":{Spots(l.spikes)},\"dots\":{Spots(l.dots)}}}");
+                text.Append($"{{\"number\":{l.number},\"speed\":{l.speed:0.##},\"turn\":{(l.turn ? "true" : "false")},\"pulse\":{l.pulse:0.##},\"fade\":{(l.fade ? "true" : "false")},{(l.move > 0 ? $"\"move\":{l.move:0.##}," : "")}{(l.gold != null ? $"\"gold\":[{string.Join(",", l.gold)}]," : "")}{(l.roads != null ? $"\"roads\":[{string.Join(",", l.roads.Select(r => $"{{\"from\":{r.from},\"length\":{r.length}}}"))}]," : "")}{(l.pair ? "\"pair\":true," : "")}{(l.clouds ? "\"clouds\":true," : "")}{(l.spin != 0 ? $"\"spin\":{l.spin:0.##}," : "")}{(l.flip ? "\"flip\":true," : "")}{(l.bombs != null ? $"\"bombs\":[{string.Join(",", l.bombs)}]," : "")}{(l.time > 0 ? $"\"time\":{l.time:0.#}," : "")}{(l.boss ? "\"boss\":true," : "")}\"goal\":{l.goal},\"tip\":\"{l.tip}\",\"spikes\":{Spots(l.spikes)},\"dots\":{Spots(l.dots)}}}");
                 text.Append(i < made.Length - 1 ? ",\n" : "\n");
             }
             return text.Append("]}\n").ToString();
@@ -369,7 +367,7 @@ namespace MyFault.Tools
         static string Extras(Level l) => string.Join(", ", new[]
         {
             l.boss ? "boss" : null, l.clouds ? "clouds" : null, l.spin != 0 ? "turning screen" : null, l.roads == null ? null : l.roads.Length > 1 ? "two fast roads" : l.roads[0].length > 150 ? "long fast road" : "fast road",
-            l.pair ? "two dots" : null, l.move > 0 ? "running dots" : null, l.flip ? "flip" : null, l.bombs != null ? "bomb" : null, l.time > 0 ? $"hurry {l.time:0.#} s" : null, l.gold != null ? "gold" : null, l.shield != null ? "shield" : null, l.turn ? "turn" : null, l.pulse > 0 ? "slow-fast" : null, l.fade ? "fade" : null
+            l.pair ? "two dots" : null, l.move > 0 ? "running dots" : null, l.flip ? "flip" : null, l.bombs != null ? "bomb" : null, l.time > 0 ? $"hurry {l.time:0.#} s" : null, l.gold != null ? "gold" : null, l.turn ? "turn" : null, l.pulse > 0 ? "slow-fast" : null, l.fade ? "fade" : null
         }.Where(x => x != null));
 
         static string Report(Made[] made)

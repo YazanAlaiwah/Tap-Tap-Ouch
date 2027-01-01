@@ -8,8 +8,6 @@ namespace MyFault
     [AutoStaticsCleanup]
     public static partial class Progress
     {
-        public const int MostShields = 3;
-
         const string Key = "progress";
 
         [Serializable]
@@ -22,8 +20,6 @@ namespace MyFault
 
             /// <summary>Fewest taps for each level, plus one. 0 means not beaten yet.</summary>
             public int[] best = Array.Empty<int>();
-
-            public int shields = MostShields;
 
             /// <summary>Most dots in endless mode.</summary>
             public int endless;
@@ -41,12 +37,11 @@ namespace MyFault
             get
             {
                 if (data != null) return data;
-                data = JsonUtility.FromJson<Data>(PlayerPrefs.GetString(Key, "{}"));
-                if (data == null || data.version != Levels.Version) data = new Data { version = Levels.Version };
+                data = JsonUtility.FromJson<Data>(PlayerPrefs.GetString(Key, "{}")) ?? new Data();
+                if (data.version != Levels.Version) data = new Data { version = Levels.Version };
                 data.best ??= Array.Empty<int>();
                 if (data.best.Length != Levels.Count) Array.Resize(ref data.best, Levels.Count);
                 data.unlocked = Mathf.Clamp(data.unlocked, 1, Levels.Count);
-                data.shields = Mathf.Clamp(data.shields, 0, MostShields);
                 return data;
             }
         }
@@ -54,7 +49,6 @@ namespace MyFault
         /// <summary>The furthest level the player has reached. The play button goes here.</summary>
         public static int Latest => Saved.unlocked;
 
-        public static int Shields => Saved.shields;
         public static int BestEndless => Saved.endless;
         public static int Ball => Saved.ball;
         public static int BallsSeen => Saved.ballsSeen;
@@ -74,10 +68,8 @@ namespace MyFault
 
         public static bool HasStar(int level) => Saved.best[level - 1] > 0 && Saved.best[level - 1] - 1 <= Levels.Get(level).goal;
 
-        /// <param name="shieldUsed">Then the level is won, but without the star.</param>
-        public static void Beat(int level, int taps, bool shieldUsed)
+        public static void Beat(int level, int taps)
         {
-            if (shieldUsed) taps = Mathf.Max(taps, Levels.Get(level).goal + 1);
             int score = taps + 1;
             ref int best = ref Saved.best[level - 1];
             if (best == 0 || score < best) best = score;
@@ -97,24 +89,6 @@ namespace MyFault
         {
             Saved.unlocked = Mathf.Clamp(level, 1, Levels.Count);
             Save();
-        }
-
-        /// <summary>One shield more. False if the player already has all of them. Later an ad can call this too.</summary>
-        public static bool AddShield()
-        {
-            if (Saved.shields == MostShields) return false;
-            Saved.shields++;
-            Save();
-            return true;
-        }
-
-        /// <summary>One shield less. False if there is none.</summary>
-        public static bool TakeShield()
-        {
-            if (Saved.shields == 0) return false;
-            Saved.shields--;
-            Save();
-            return true;
         }
 
         /// <summary>True if this is more than ever before.</summary>

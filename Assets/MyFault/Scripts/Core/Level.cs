@@ -66,9 +66,6 @@ namespace MyFault
         /// <summary>A gold dot shows up after these blue dots: 2 means after the second one. Null or empty for none.</summary>
         public int[] gold;
 
-        /// <summary>A shield dot shows up after these blue dots. Null or empty for none.</summary>
-        public int[] shield;
-
         /// <summary>Each blue dot moves every spike to the other side of the line.</summary>
         public bool flip;
 

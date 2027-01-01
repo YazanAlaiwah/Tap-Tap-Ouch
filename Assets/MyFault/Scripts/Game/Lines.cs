@@ -37,10 +37,9 @@ namespace MyFault
             return Words.Get(OwnSpike[pick]);
         }
 
-        public static string Won(Level level, int taps, bool shieldUsed, string newBall, bool lastLevel)
+        public static string Won(Level level, int taps, string newBall, bool lastLevel)
         {
             string next = Words.Get(lastLevel ? "That was the last one. For now." : "Tap for the next one.");
-            if (shieldUsed) return Words.Get("No star with a shield.") + " " + next;
             if (taps > level.goal) return Taps(taps) + " " + Words.Get("The star needs {0}.", level.goal) + " " + next;
             return newBall == null ? Words.Get("You got the star!") + " " + next : Words.Get("New ball: {0}! Look in BALLS.", Words.Get(newBall));
         }

@@ -176,12 +176,12 @@ namespace MyFault.Tools
 
         /// <summary>
         /// Plays like someone without a plan: jumps for the next dot and away from spikes, sometimes early and sometimes late.
-        /// Tells how often this player wins, and how often a gold dot, a shield dot or a bomb really shows up when it should.
+        /// Tells how often this player wins, and how often a gold dot or a bomb really shows up when it should.
         /// Those are 0 if this player never gets that far.
         /// </summary>
-        public static (double Wins, double Gold, double Shield, double Bomb) PlayWithoutPlan(Level level, int tries, int seed)
+        public static (double Wins, double Gold, double Bomb) PlayWithoutPlan(Level level, int tries, int seed)
         {
-            int goldDue = 0, goldShown = 0, shieldDue = 0, shieldShown = 0, bombDue = 0, bombShown = 0, won = 0;
+            int goldDue = 0, goldShown = 0, bombDue = 0, bombShown = 0, won = 0;
             for (int t = 0; t < tries; t++)
             {
                 StepResult end = Improvise(new Run(level), 40, seed + t, run =>
@@ -191,11 +191,6 @@ namespace MyFault.Tools
                         goldDue++;
                         if (run.GoldSpike >= 0) goldShown++;
                     }
-                    if (level.shield != null && Array.IndexOf(level.shield, run.DotsCollected) >= 0)
-                    {
-                        shieldDue++;
-                        if (run.ShieldLeft > 0) shieldShown++;
-                    }
                     if (level.bombs != null && Array.IndexOf(level.bombs, run.DotsCollected) >= 0)
                     {
                         bombDue++;
@@ -204,7 +199,7 @@ namespace MyFault.Tools
                 });
                 if (end == StepResult.Won) won++;
             }
-            return (won / (double)tries, Share(goldShown, goldDue), Share(shieldShown, shieldDue), Share(bombShown, bombDue));
+            return (won / (double)tries, Share(goldShown, goldDue), Share(bombShown, bombDue));
 
             double Share(int shown, int due) => due < tries / 4 ? 0 : shown / (double)due;
         }

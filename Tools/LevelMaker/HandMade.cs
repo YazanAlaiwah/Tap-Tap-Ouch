@@ -37,16 +37,14 @@ namespace MyFault.Tools
             switch (number)
             {
                 case 4: return "Two spikes are already here. Not your fault. Yet.";
-                case 5: return "Fewer taps, fewer spikes.";
-                case 7: return "Three spikes this time.";
+                case 5: return "Fast road. Hold on.";
+                case 6: return "Fewer taps, fewer spikes.";
+                case 7: return "Gold takes a spike away. Be quick.";
+                case 9: return "Two fast roads.";
                 case 10: return "After this one it gets weird.";
-                case 11: return "Fast road. Hold on.";
-                case 12: return "Two fast roads.";
-                case 13: return "Gold takes a spike away. Be quick.";
-                case 15: return "Every dot flips all spikes.";
-                case 16: return "Green gives you a shield.";
-                case 17: return "Two dots. Which one first?";
-                case 19: return "Bomb! Take it before it blows up.";
+                case 11: return "Every dot flips all spikes.";
+                case 13: return "Two dots. Which one first?";
+                case 16: return "Bomb! Take it before it blows up.";
                 case 21: return "This dot runs away.";
                 case 23: return "Clouds! Remember your spikes.";
                 case 26: return "Now slow. Now fast.";
@@ -57,7 +55,6 @@ namespace MyFault.Tools
                 case 38: return "A very long one.";
                 case 40: return "It runs into the clouds.";
                 case 41: return "Now everything together.";
-                case 49: return "Take the shield. You will need it.";
                 case 50: return "Everything at once. This one is on you.";
             }
             return null;

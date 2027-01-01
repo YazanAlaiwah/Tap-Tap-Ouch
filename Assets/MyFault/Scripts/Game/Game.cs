@@ -13,7 +13,7 @@ namespace MyFault
         const float ResultPause = 0.38f;
 
         // A stuck player can skip the level after this many losses. Later this is where an ad could go.
-        const int LossesToSkip = 8;
+        const int LossesToSkip = 4;
 
         float stateTime;
         double leftover;
@@ -27,14 +27,11 @@ namespace MyFault
         public bool Endless => Level.endless;
         public int LossesInARow { get; private set; }
 
-        /// <summary>How many shields the player used in this run.</summary>
-        public int ShieldsUsed { get; private set; }
-
         /// <summary>True after an endless run that went further than ever before.</summary>
         public bool NewBest { get; private set; }
 
         /// <summary>The star is still possible, or already won.</summary>
-        public bool StarPossible => ShieldsUsed == 0 && Run.Taps <= Level.goal;
+        public bool StarPossible => Run.Taps <= Level.goal;
 
         /// <summary>Which look belongs here, counted from 1.</summary>
         public int World => Endless ? Run.DotsCollected / MyFault.Endless.StageDots + 1 : Levels.WorldOf(Level.number);
@@ -46,7 +43,6 @@ namespace MyFault
         public double Leftover => leftover;
 
         public bool CanSkip => State == GameState.Lost && !Endless && LossesInARow >= LossesToSkip && Level.number < Levels.Count;
-        public bool CanUseShield => State == GameState.Lost && Progress.Shields > 0;
 
         public event Action LevelLoaded;
         public event Action<GameState> StateChanged;
@@ -61,17 +57,11 @@ namespace MyFault
         /// <summary>The number of the spike that the last tap only just got away from.</summary>
         public event Action<int> CloseCall;
 
-        /// <summary>The player took a shield dot. False if they already had all shields.</summary>
-        public event Action<bool> ShieldTaken;
-
         /// <summary>The player took the bomb in time.</summary>
         public event Action BombTaken;
 
         /// <summary>The bomb blew up and left its spikes.</summary>
         public event Action BombExploded;
-
-        /// <summary>The number of the spike that broke on the shield, or -1 if the shield brought back some time.</summary>
-        public event Action<int> ShieldUsed;
 
         /// <summary>Endless mode goes on with something new.</summary>
         public event Action StageChanged;
@@ -118,7 +108,6 @@ namespace MyFault
             Level = level;
             Run = new Run(level);
             leftover = 0;
-            ShieldsUsed = 0;
             NewBest = false;
             LevelLoaded?.Invoke();
             SetState(GameState.Ready);
@@ -158,17 +147,6 @@ namespace MyFault
             Load(Level.number + 1);
         }
 
-        /// <summary>The spike that ended the run breaks, or there is some time again. The run goes on from there after a tap.</summary>
-        public void UseShield()
-        {
-            if (!CanUseShield || !Progress.TakeShield()) return;
-            int spike = Run.HitSpike;
-            Run.UseShield();
-            ShieldsUsed++;
-            ShieldUsed?.Invoke(spike);
-            SetState(GameState.Ready);
-        }
-
         public void Advance(float seconds)
         {
             if (Paused) return;
@@ -189,12 +167,6 @@ namespace MyFault
                     continue;
                 }
 
-                if (result == StepResult.Shield)
-                {
-                    ShieldTaken?.Invoke(Progress.AddShield());
-                    continue;
-                }
-
                 if (result == StepResult.Bomb)
                 {
                     BombTaken?.Invoke();
@@ -210,7 +182,6 @@ namespace MyFault
                 if (result == StepResult.Lost)
                 {
                     LossesInARow++;
-                    // After a shield the same run can go even further, and that is still the new best.
                     SaveEndless();
                     SetState(GameState.Lost);
                     return;
@@ -224,7 +195,7 @@ namespace MyFault
                 }
 
                 if (result != StepResult.Won) continue;
-                Progress.Beat(Level.number, Run.Taps, ShieldsUsed > 0);
+                Progress.Beat(Level.number, Run.Taps);
                 LossesInARow = 0;
                 SetState(GameState.Won);
                 return;

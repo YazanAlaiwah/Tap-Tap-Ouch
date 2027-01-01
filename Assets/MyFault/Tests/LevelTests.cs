@@ -128,7 +128,7 @@ namespace MyFault.Tests
         // Everything that can make a level special, and the first level where it may come.
         static readonly (string Name, int First, System.Func<Level, bool> In)[] Things =
         {
-            ("fast road", 11, l => Has(l.roads)), ("gold", 13, l => Has(l.gold)), ("flip", 15, l => l.flip), ("shield", 16, l => Has(l.shield)), ("two dots", 17, l => l.pair), ("bomb", 19, l => Has(l.bombs)),
+            ("fast road", 5, l => Has(l.roads)), ("gold", 7, l => Has(l.gold)), ("flip", 11, l => l.flip), ("two dots", 13, l => l.pair), ("bomb", 16, l => Has(l.bombs)),
             ("running dots", 21, l => l.move > 0), ("clouds", 23, l => l.clouds), ("slow and fast", 26, l => l.pulse > 0), ("hurry", 28, l => l.time > 0), ("turn", 30, l => l.turn), ("turning screen", 32, l => l.spin != 0), ("fade", 35, l => l.fade)
         };
 
@@ -138,7 +138,7 @@ namespace MyFault.Tests
         public void NoMoreThanThreeLevelsInARowFeelTheSame()
         {
             int same = 1;
-            for (int number = 11; number <= Levels.Count; number++)
+            for (int number = 5; number <= Levels.Count; number++)
             {
                 same = Extras(Levels.Get(number)) == Extras(Levels.Get(number - 1)) ? same + 1 : 1;
                 Assert.LessOrEqual(same, 3, "level " + number);
@@ -167,7 +167,7 @@ namespace MyFault.Tests
             Level boss = Levels.Get(50);
             Assert.AreEqual(3, boss.spikes.Length);
             Assert.GreaterOrEqual(boss.dots.Length, 8);
-            Assert.IsTrue(boss.move > 0 && boss.pulse > 0 && boss.spin != 0 && Has(boss.gold) && Has(boss.shield) && boss.flip && Has(boss.bombs));
+            Assert.IsTrue(boss.move > 0 && boss.pulse > 0 && boss.spin != 0 && Has(boss.gold) && boss.flip && Has(boss.bombs));
         }
 
         // With clouds the player needs time to see a spike, and spikes that fade or a fast road would be too much.
@@ -235,19 +235,6 @@ namespace MyFault.Tests
             if (level.spin == 0) return;
             Assert.That(Mathf.Abs(level.spin), Is.InRange(0.44f, 0.66f));
             Assert.LessOrEqual(level.speed, 2.001f);
-        }
-
-        [Test]
-        public void ShieldDotsAreThereAllAlongTheWay()
-        {
-            int last = 16;
-            for (int number = 17; number <= Levels.Count; number++)
-            {
-                if (!Has(Levels.Get(number).shield)) continue;
-                Assert.LessOrEqual(number - last, 9);
-                last = number;
-            }
-            Assert.IsTrue(Has(Levels.Get(49).shield), "right before the boss");
         }
 
         [Test]

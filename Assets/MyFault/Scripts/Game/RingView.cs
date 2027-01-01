@@ -9,7 +9,7 @@ namespace MyFault
     {
         // Sizes compared to the ring's radius.
         const float Offset = 0.14f, DotSize = 0.17f, PlayerSize = 0.184f, CoreSize = 0.146f, SpikeWidth = 0.15f, SpikeLength = 0.26f;
-        const float CoinRimSize = 0.25f, CoinSize = 0.2f, CoinPictureSize = 0.13f, BubbleSize = 0.36f;
+        const float CoinRimSize = 0.25f, CoinSize = 0.2f, CoinPictureSize = 0.13f;
 
         // Compared to the line, which is not equally thick in every look.
         const float ArrowSize = 0.95f;
@@ -50,14 +50,10 @@ namespace MyFault
         [SerializeField] SpriteRenderer goldRim;
         [SerializeField] SpriteRenderer gold;
         [SerializeField] SpriteRenderer goldStar;
-        [SerializeField] SpriteRenderer shieldRim;
-        [SerializeField] SpriteRenderer shield;
-        [SerializeField] SpriteRenderer shieldPicture;
         [SerializeField] Bomb bomb;
         [SerializeField] Bomb bigBomb;
         [SerializeField] SpriteRenderer playerRim;
         [SerializeField] SpriteRenderer playerCore;
-        [SerializeField] SpriteRenderer bubble;
         [SerializeField] BallList balls;
         [SerializeField] TMP_Text number;
         [SerializeField] TMP_Text numberSide;
@@ -94,8 +90,8 @@ namespace MyFault
         float[] dotAge, dotSide;
         int[] dotNumber;
 
-        float shake, bump, flash, goldAge, shieldAge, clock, clearSky = 1, gapLead, side = 1, fade, roadAge;
-        float turned, winAge, rolled, flipAge, goldSide, shieldSide, bombSide, sparkWait;
+        float shake, bump, flash, goldAge, clock, clearSky = 1, gapLead, side = 1, fade, roadAge;
+        float turned, winAge, rolled, flipAge, goldSide, bombSide, sparkWait;
         double turnedAt;
         int closeSpike = -1, burst;
         Color trailColor;
@@ -122,8 +118,6 @@ namespace MyFault
             game.GoldTaken += OnGoldTaken;
             game.CloseCall += OnCloseCall;
             game.Tapped += OnTapped;
-            game.ShieldTaken += OnShieldTaken;
-            game.ShieldUsed += OnShieldUsed;
             game.StageChanged += LayRoads;
             game.BombTaken += OnBombTaken;
             game.BombExploded += OnBombExploded;
@@ -137,8 +131,6 @@ namespace MyFault
             game.GoldTaken -= OnGoldTaken;
             game.CloseCall -= OnCloseCall;
             game.Tapped -= OnTapped;
-            game.ShieldTaken -= OnShieldTaken;
-            game.ShieldUsed -= OnShieldUsed;
             game.StageChanged -= LayRoads;
             game.BombTaken -= OnBombTaken;
             game.BombExploded -= OnBombExploded;
@@ -152,7 +144,7 @@ namespace MyFault
             foreach (SpriteRenderer sprite in trail) sprite.gameObject.SetActive(false);
             side = game.Run.Side;
             for (int i = 0; i < dotNumber.Length; i++) dotNumber[i] = -1;
-            goldAge = shieldAge = fade = 0;
+            goldAge = fade = 0;
             shake = bump = flash = 0;
             turned = winAge = 0;
             flipAge = SwingTime;
@@ -226,27 +218,6 @@ namespace MyFault
             if (run.DroppedSpike < 0) return;
             Spike old = run.GetSpike(run.DroppedSpike);
             Burst(old.angle, old.side, Palette.Ink, 6);
-        }
-
-        void OnShieldTaken(bool isNew)
-        {
-            bump = 1;
-            Burst(game.Run.Shield.angle, game.Run.Shield.side, Palette.Shield, 16);
-        }
-
-        // The spike breaks into pieces, and the player is back.
-        void OnShieldUsed(int index)
-        {
-            trailCount = 0;
-            if (index < 0)
-            {
-                BurstAt(Vector2.zero, Palette.Shield, 20, 1.4f);
-                return;
-            }
-
-            Spike spike = game.Run.GetSpike(index);
-            Burst(spike.angle, spike.side, Palette.Ink, 14);
-            Burst(spike.angle, spike.side, Palette.Shield, 10);
         }
 
         void OnBombTaken()
@@ -344,7 +315,6 @@ namespace MyFault
             DrawSpikes(run, state, ink, dt);
             for (int i = 0; i < dots.Length; i++) DrawDot(run, state, i, dt);
             DrawGold(run, state, dt);
-            DrawShield(run, state, dt);
             DrawBomb(run, state, dt);
             DrawPlayer(run, state, ink, dt);
             DrawClouds(run, state, dt);
@@ -554,14 +524,6 @@ namespace MyFault
             DrawCoin(goldRim, gold, goldStar, Place(run.Gold.angle, 1 + goldSide * Offset), there, run.GoldLeft, goldAge);
         }
 
-        void DrawShield(Run run, GameState state, float dt)
-        {
-            bool there = run.ShieldLeft > 0 && state == GameState.Playing;
-            shieldSide = shieldAge > 0 ? ToSide(shieldSide, run.Shield.side, dt) : run.Shield.side;
-            shieldAge = there ? shieldAge + dt : 0;
-            DrawCoin(shieldRim, shield, shieldPicture, Place(run.Shield.angle, 1 + shieldSide * Offset), there, run.ShieldLeft, shieldAge);
-        }
-
         // A coin that starts to blink when its time is nearly over. Its picture always stands upright.
         void DrawCoin(SpriteRenderer rim, SpriteRenderer coin, SpriteRenderer picture, Vector3 place, bool there, double left, float age)
         {
@@ -595,13 +557,6 @@ namespace MyFault
             // The ball rolls along the line, inside the other way round than outside.
             if (state == GameState.Playing) rolled += run.Direction * run.Side * (float)run.Speed * dt * 180;
             playerCore.transform.localRotation = Quaternion.Euler(0, 0, -(float)run.Angle * Mathf.Rad2Deg - rolled);
-
-            // After using a shield there is a bubble around the player, for as long as spikes can't hurt.
-            float safe = visible && state != GameState.Won ? (float)run.SafeLeft : 0;
-            bubble.gameObject.SetActive(safe > 0);
-            bubble.transform.localPosition = place;
-            bubble.transform.localScale = Vector3.one * (BubbleSize * Radius * (1 + 0.05f * Mathf.Sin(clock * 14)));
-            bubble.color = Palette.Fade(Palette.Shield, 0.55f * Mathf.Clamp01(safe * 2.5f));
 
             trailWait -= dt;
             if (state == GameState.Playing && trailWait <= 0)

@@ -25,18 +25,6 @@
       "de": "ÜBERSPRINGEN"
     },
     {
-      "en": "USE SHIELD",
-      "es": "USAR ESCUDO",
-      "pt": "USAR ESCUDO",
-      "hi": "ढाल लगाओ",
-      "id": "PAKAI PERISAI",
-      "ru": "ВКЛЮЧИТЬ ЩИТ",
-      "ar": "استخدم الدرع",
-      "tr": "KALKAN KULLAN",
-      "fr": "UTILISER BOUCLIER",
-      "de": "SCHILD NUTZEN"
-    },
-    {
       "en": "PLAY",
       "es": "JUGAR",
       "pt": "JOGAR",
@@ -313,30 +301,6 @@
       "de": "Knapp!"
     },
     {
-      "en": "One more shield!",
-      "es": "¡Un escudo más!",
-      "pt": "Mais um escudo!",
-      "hi": "एक और ढाल!",
-      "id": "Tambah satu perisai!",
-      "ru": "Ещё один щит!",
-      "ar": "درع إضافي!",
-      "tr": "Bir kalkan daha!",
-      "fr": "Un bouclier de plus !",
-      "de": "Ein Schild mehr!"
-    },
-    {
-      "en": "Shields are full!",
-      "es": "¡Escudos al máximo!",
-      "pt": "Escudos no máximo!",
-      "hi": "ढालें पूरी हैं!",
-      "id": "Perisai sudah penuh!",
-      "ru": "Щитов уже максимум!",
-      "ar": "الدروع مكتملة!",
-      "tr": "Kalkanlar dolu!",
-      "fr": "Boucliers au max !",
-      "de": "Alle Schilde voll!"
-    },
-    {
       "en": "Phew!",
       "es": "¡Uf!",
       "pt": "Ufa!",
@@ -359,30 +323,6 @@
       "tr": "Bum! Daha çok diken.",
       "fr": "Boum ! Encore des pics.",
       "de": "Bumm! Mehr Stacheln."
-    },
-    {
-      "en": "1 shield left.",
-      "es": "Queda 1 escudo.",
-      "pt": "Resta 1 escudo.",
-      "hi": "1 ढाल बची है।",
-      "id": "Sisa 1 perisai.",
-      "ru": "Остался 1 щит.",
-      "ar": "بقي درع واحد.",
-      "tr": "1 kalkan kaldı.",
-      "fr": "Il reste 1 bouclier.",
-      "de": "Noch 1 Schild."
-    },
-    {
-      "en": "{0} shields left.",
-      "es": "Quedan {0} escudos.",
-      "pt": "Restam {0} escudos.",
-      "hi": "{0} ढालें बची हैं।",
-      "id": "Sisa {0} perisai.",
-      "ru": "Осталось щитов: {0}.",
-      "ar": "الدروع الباقية: {0}.",
-      "tr": "{0} kalkan kaldı.",
-      "fr": "Il reste {0} boucliers.",
-      "de": "Noch {0} Schilde."
     },
     {
       "en": "{0}!",
@@ -889,18 +829,6 @@
       "de": "Du hast den Stern!"
     },
     {
-      "en": "No star with a shield.",
-      "es": "Con escudo no hay estrella.",
-      "pt": "Com escudo não tem estrela.",
-      "hi": "ढाल के साथ सितारा नहीं मिलता।",
-      "id": "Pakai perisai, tak dapat bintang.",
-      "ru": "Со щитом звезду не дают.",
-      "ar": "لا نجمة مع الدرع.",
-      "tr": "Kalkanla yıldız yok.",
-      "fr": "Pas d'étoile avec un bouclier.",
-      "de": "Mit Schild gibt es keinen Stern."
-    },
-    {
       "en": "The star needs {0}.",
       "es": "La estrella pide {0}.",
       "pt": "A estrela pede {0}.",
@@ -1153,18 +1081,6 @@
       "de": "Weniger tippen, weniger Stacheln."
     },
     {
-      "en": "Three spikes this time.",
-      "es": "Esta vez hay tres pinchos.",
-      "pt": "Desta vez são três espinhos.",
-      "hi": "इस बार तीन काँटे।",
-      "id": "Kali ini tiga duri.",
-      "ru": "На этот раз три шипа.",
-      "ar": "هذه المرة ثلاث أشواك.",
-      "tr": "Bu sefer üç diken var.",
-      "fr": "Trois pics cette fois.",
-      "de": "Diesmal drei Stacheln."
-    },
-    {
       "en": "Looks scary. Do nothing.",
       "es": "Da miedo. No hagas nada.",
       "pt": "Parece assustador. Não faça nada.",
@@ -1235,18 +1151,6 @@
       "tr": "Her nokta dikenleri öbür tarafa atar.",
       "fr": "Chaque point change les pics de côté.",
       "de": "Jeder Punkt klappt alle Stacheln um."
-    },
-    {
-      "en": "Green gives you a shield.",
-      "es": "El verde te da un escudo.",
-      "pt": "O verde te dá um escudo.",
-      "hi": "हरा तुम्हें ढाल देता है।",
-      "id": "Hijau memberimu perisai.",
-      "ru": "Зелёный даёт щит.",
-      "ar": "الأخضر يعطيك درعا.",
-      "tr": "Yeşil sana kalkan verir.",
-      "fr": "Le vert te donne un bouclier.",
-      "de": "Grün gibt dir einen Schild."
     },
     {
       "en": "Two dots. Which one first?",
@@ -1403,18 +1307,6 @@
       "tr": "Şimdi hepsi birlikte.",
       "fr": "Maintenant, tout ensemble.",
       "de": "Jetzt alles zusammen."
-    },
-    {
-      "en": "Take the shield. You will need it.",
-      "es": "Toma el escudo. Lo vas a necesitar.",
-      "pt": "Pegue o escudo. Você vai precisar.",
-      "hi": "ढाल ले लो। ज़रूरत पड़ेगी।",
-      "id": "Ambil perisainya. Kamu akan butuh.",
-      "ru": "Возьми щит. Он пригодится.",
-      "ar": "خذ الدرع. ستحتاجه.",
-      "tr": "Kalkanı al. Lazım olacak.",
-      "fr": "Prends le bouclier. Tu en auras besoin.",
-      "de": "Nimm den Schild. Du wirst ihn brauchen."
     },
     {
       "en": "Everything at once. This one is on you.",
